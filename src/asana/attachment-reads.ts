@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { selectAttachment, type Attachment } from "../attachments/index.ts";
+import {
+  selectAttachment,
+  type AttachmentGateway,
+} from "../attachments/index.ts";
 import { type TaskReadError } from "../tasks/index.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import { type AsanaHttpTransport } from "./http-transport.ts";
@@ -32,19 +35,10 @@ const attachmentPageSchema = z.object({
 
 export async function listTaskAttachments(
   transport: AsanaHttpTransport,
-  token: string,
-  taskId: string,
-  options: Readonly<{
-    fields: readonly string[];
-    limit: number;
-    offset?: string;
-  }>,
-): Promise<
-  Result<
-    Readonly<{ attachments: readonly Attachment[]; nextOffset?: string }>,
-    TaskReadError
+  ...[token, taskId, options]: Parameters<
+    AttachmentGateway["listTaskAttachments"]
   >
-> {
+): ReturnType<AttachmentGateway["listTaskAttachments"]> {
   if (
     !Number.isSafeInteger(options.limit) ||
     options.limit < 1 ||

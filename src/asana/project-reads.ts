@@ -13,7 +13,13 @@ import {
   type AsanaHttpTransport,
   type HttpRequestOptions,
 } from "./http-transport.ts";
-import { hasOwn, isDigitOnlyGid, isRecord } from "./response-validation.ts";
+import {
+  hasOwn,
+  knownFieldsAreValid,
+  isString,
+  isDigitOnlyGid,
+  isRecord,
+} from "./response-validation.ts";
 import { mapResourceError } from "./resource-errors.ts";
 
 const projectMatchesFields = (
@@ -63,24 +69,23 @@ const OPTIONAL_CUSTOM_FIELD_DEFINITION_FIELDS = new Set([
 
 const customFieldIsValid = (value: unknown): boolean =>
   isRecord(value) &&
-  (!hasOwn(value, "gid") || isDigitOnlyGid(value.gid)) &&
-  (!hasOwn(value, "name") || typeof value.name === "string") &&
-  (!hasOwn(value, "resource_subtype") ||
-    typeof value.resource_subtype === "string") &&
-  (!hasOwn(value, "format") || typeof value.format === "string") &&
-  (!hasOwn(value, "precision") ||
-    (typeof value.precision === "number" &&
-      Number.isInteger(value.precision) &&
-      value.precision >= 0)) &&
-  (!hasOwn(value, "currency_code") ||
-    nullableStringIsValid(value.currency_code)) &&
-  (!hasOwn(value, "custom_label") ||
-    nullableStringIsValid(value.custom_label)) &&
-  (!hasOwn(value, "custom_label_position") ||
-    nullableStringIsValid(value.custom_label_position)) &&
-  (!hasOwn(value, "enum_options") ||
-    (Array.isArray(value.enum_options) &&
-      value.enum_options.every(enumOptionIsValid)));
+  knownFieldsAreValid(value, [
+    ["gid", isDigitOnlyGid],
+    ["name", isString],
+    ["resource_subtype", isString],
+    ["format", isString],
+    [
+      "precision",
+      (n) => typeof n === "number" && Number.isInteger(n) && n >= 0,
+    ],
+    ["currency_code", nullableStringIsValid],
+    ["custom_label", nullableStringIsValid],
+    ["custom_label_position", nullableStringIsValid],
+    [
+      "enum_options",
+      (options) => Array.isArray(options) && options.every(enumOptionIsValid),
+    ],
+  ]);
 
 const applicableCustomFieldSettingFields = (
   value: Record<string, unknown>,

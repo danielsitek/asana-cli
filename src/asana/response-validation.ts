@@ -20,7 +20,7 @@ export const knownFieldsAreValid = (
     ([field, validate]) => !hasOwn(value, field) || validate(value[field]),
   );
 
-const isString = (value: unknown): boolean => typeof value === "string";
+export const isString = (value: unknown): boolean => typeof value === "string";
 
 const isBoolean = (value: unknown): boolean => typeof value === "boolean";
 
