@@ -9,10 +9,7 @@ import type {
 } from "../projects/index.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import { projectFields } from "../utils/project-fields.ts";
-import {
-  type AsanaHttpTransport,
-  type HttpRequestOptions,
-} from "./http-transport.ts";
+import { type AsanaHttpTransport } from "./http-transport.ts";
 import {
   hasOwn,
   knownFieldsAreValid,
@@ -157,22 +154,17 @@ type ProjectMetadataPageRequest = Readonly<{
   fields: readonly string[];
 }>;
 
-type ProjectMetadataCollection = Readonly<{
-  path: string;
-  pageName: string;
-}>;
-
-const prepareProjectMetadataPageRequest = (
+async function requestProjectMetadataPage<T>(
+  transport: AsanaHttpTransport,
   request: ProjectMetadataPageRequest,
-  collection: ProjectMetadataCollection,
-): Result<
-  Readonly<{
-    token: string;
+  collection: Readonly<{
     path: string;
-    options: HttpRequestOptions;
+    pageName: string;
+    itemSchema: (fields: readonly string[]) => z.ZodType<T>;
   }>,
-  ProjectReadError
-> => {
+): Promise<
+  Result<Readonly<{ data: T[]; nextOffset?: string }>, ProjectReadError>
+> {
   if (!isDigitOnlyGid(request.projectGid)) {
     return err({
       kind: "invalid_response",
@@ -189,10 +181,10 @@ const prepareProjectMetadataPageRequest = (
       message: `${collection.pageName} page limit must be between 1 and 100`,
     });
   }
-  return ok({
-    token: request.token,
-    path: `projects/${request.projectGid}/${collection.path}`,
-    options: {
+  const result = await transport.request(
+    request.token,
+    `projects/${request.projectGid}/${collection.path}`,
+    {
       method: "GET",
       searchParams: {
         limit: String(request.limit),
@@ -200,17 +192,16 @@ const prepareProjectMetadataPageRequest = (
         ...(request.offset === undefined ? {} : { offset: request.offset }),
       },
     },
-  });
-};
-
-const projectMetadataNextOffset = (
-  page: Readonly<{
-    next_page?: Readonly<{ offset: string }> | null | undefined;
-  }>,
-): Readonly<{ nextOffset?: string }> =>
-  page.next_page?.offset === undefined
-    ? {}
-    : { nextOffset: page.next_page.offset };
+    z.object({
+      data: z.array(collection.itemSchema(request.fields)),
+      next_page: projectsPageSchema.shape.next_page,
+    }),
+  );
+  if (!result.ok)
+    return err(mapResourceError(result.error, "Project not found"));
+  const { data, next_page } = result.value;
+  return ok({ data, ...(next_page ? { nextOffset: next_page.offset } : {}) });
+}
 
 export async function listProjects(
   transport: AsanaHttpTransport,
@@ -305,32 +296,14 @@ export async function listProjectSections(
     ProjectReadError
   >
 > {
-  const prepared = prepareProjectMetadataPageRequest(request, {
+  const page = await requestProjectMetadataPage(transport, request, {
     path: "sections",
     pageName: "Project section",
+    itemSchema: buildProjectSectionSchema,
   });
-  if (!prepared.ok) return prepared;
-
-  const result = await transport.request(
-    prepared.value.token,
-    prepared.value.path,
-    prepared.value.options,
-    z.object({
-      data: z.array(buildProjectSectionSchema(request.fields)),
-      next_page: z
-        .object({ offset: z.string().min(1) })
-        .passthrough()
-        .nullable()
-        .optional(),
-    }),
-  );
-  if (!result.ok) {
-    return err(mapResourceError(result.error, "Project not found"));
-  }
-  return ok({
-    sections: result.value.data,
-    ...projectMetadataNextOffset(result.value),
-  });
+  if (!page.ok) return page;
+  const { data, ...pagination } = page.value;
+  return ok({ sections: data, ...pagination });
 }
 
 export async function listProjectCustomFieldSettings(
@@ -345,29 +318,12 @@ export async function listProjectCustomFieldSettings(
     ProjectReadError
   >
 > {
-  const prepared = prepareProjectMetadataPageRequest(request, {
+  const page = await requestProjectMetadataPage(transport, request, {
     path: "custom_field_settings",
     pageName: "Project custom field setting",
+    itemSchema: buildProjectCustomFieldSettingSchema,
   });
-  if (!prepared.ok) return prepared;
-
-  const result = await transport.request(
-    prepared.value.token,
-    prepared.value.path,
-    prepared.value.options,
-    z.object({
-      data: z.array(buildProjectCustomFieldSettingSchema(request.fields)),
-      next_page: z
-        .object({ offset: z.string().min(1) })
-        .passthrough()
-        .nullable()
-        .optional(),
-    }),
-  );
-  if (!result.ok)
-    return err(mapResourceError(result.error, "Project not found"));
-  return ok({
-    settings: result.value.data,
-    ...projectMetadataNextOffset(result.value),
-  });
+  if (!page.ok) return page;
+  const { data, ...pagination } = page.value;
+  return ok({ settings: data, ...pagination });
 }
