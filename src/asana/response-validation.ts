@@ -7,7 +7,7 @@ export const hasOwn = (value: Record<string, unknown>, key: string): boolean =>
 export const isDigitOnlyGid = (value: unknown): value is string =>
   typeof value === "string" && /^\d+$/.test(value);
 
-type FieldValidator = readonly [
+export type FieldValidator = readonly [
   field: string,
   validate: (value: unknown) => boolean,
 ];
@@ -20,7 +20,7 @@ export const knownFieldsAreValid = (
     ([field, validate]) => !hasOwn(value, field) || validate(value[field]),
   );
 
-const isString = (value: unknown): boolean => typeof value === "string";
+export const isString = (value: unknown): boolean => typeof value === "string";
 
 const isBoolean = (value: unknown): boolean => typeof value === "boolean";
 
