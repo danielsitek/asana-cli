@@ -137,13 +137,15 @@ const projectSchema = z
     (value): ProjectListItem => ({ gid: value.gid, name: value.name }),
   );
 
+const nextPageSchema = z
+  .object({ offset: z.string().min(1) })
+  .passthrough()
+  .nullable()
+  .optional();
+
 const projectsPageSchema = z.object({
   data: z.array(projectSchema),
-  next_page: z
-    .object({ offset: z.string().min(1) })
-    .passthrough()
-    .nullable()
-    .optional(),
+  next_page: nextPageSchema,
 });
 
 type ProjectMetadataPageRequest = Readonly<{
@@ -194,7 +196,7 @@ async function requestProjectMetadataPage<T>(
     },
     z.object({
       data: z.array(collection.itemSchema(request.fields)),
-      next_page: projectsPageSchema.shape.next_page,
+      next_page: nextPageSchema,
     }),
   );
   if (!result.ok)
