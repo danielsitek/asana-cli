@@ -56,20 +56,23 @@ type TaskPageOptions = Readonly<{
 type ResourceTaskPageOptions = TaskPageOptions &
   Readonly<{ completedSince: string }>;
 
+const taskSourcePaths = {
+  Section: (gid: string) => `sections/${gid}/tasks`,
+  Project: (gid: string) => `projects/${gid}/tasks`,
+  "Parent task": (gid: string) => `tasks/${gid}/subtasks`,
+};
+
 async function getTasksForResource(
   transport: AsanaHttpTransport,
   token: string,
-  source: Readonly<{
-    name: "Section" | "Project" | "Parent task";
-    gid: string;
-    path: string;
-  }>,
+  source: keyof typeof taskSourcePaths,
+  gid: string,
   options: TaskPageOptions & Readonly<{ completedSince?: string }>,
 ): Promise<Result<TaskListPage, TaskReadError>> {
-  if (!/^\d+$/.test(source.gid)) {
+  if (!/^\d+$/.test(gid)) {
     return err({
       kind: "invalid_response",
-      message: `${source.name} GID is not digit-only`,
+      message: `${source} GID is not digit-only`,
     });
   }
   if (
@@ -85,7 +88,7 @@ async function getTasksForResource(
 
   const result = await transport.request(
     token,
-    source.path,
+    taskSourcePaths[source](gid),
     {
       method: "GET",
       searchParams: {
@@ -116,12 +119,7 @@ export async function getSectionTasks(
   sectionGid: string,
   options: ResourceTaskPageOptions,
 ): Promise<Result<TaskListPage, TaskReadError>> {
-  return getTasksForResource(
-    transport,
-    token,
-    { name: "Section", gid: sectionGid, path: `sections/${sectionGid}/tasks` },
-    options,
-  );
+  return getTasksForResource(transport, token, "Section", sectionGid, options);
 }
 
 export async function getProjectTasks(
@@ -130,12 +128,7 @@ export async function getProjectTasks(
   projectGid: string,
   options: ResourceTaskPageOptions,
 ): Promise<Result<TaskListPage, TaskReadError>> {
-  return getTasksForResource(
-    transport,
-    token,
-    { name: "Project", gid: projectGid, path: `projects/${projectGid}/tasks` },
-    options,
-  );
+  return getTasksForResource(transport, token, "Project", projectGid, options);
 }
 
 export async function getTaskSubtasks(
@@ -147,11 +140,8 @@ export async function getTaskSubtasks(
   return getTasksForResource(
     transport,
     token,
-    {
-      name: "Parent task",
-      gid: parentGid,
-      path: `tasks/${parentGid}/subtasks`,
-    },
+    "Parent task",
+    parentGid,
     options,
   );
 }

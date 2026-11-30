@@ -99,23 +99,33 @@ export async function setTaskParent(
   return ok(result.value.data);
 }
 
+const membershipWrites = {
+  section: (taskId: string, sectionGid: string) => ({
+    path: `sections/${sectionGid}/addTask`,
+    data: { task: taskId },
+    outcomeUnknownHint:
+      "List tasks in the destination section and look for the task before retrying.",
+  }),
+  project: (taskId: string, projectGid: string) => ({
+    path: `tasks/${taskId}/addProject`,
+    data: { project: projectGid },
+    outcomeUnknownHint:
+      "Read the task's projects with tasks get --fields=projects.gid before retrying.",
+  }),
+};
+
 async function writeTaskMembership(
   transport: AsanaHttpTransport,
   token: string,
   taskId: string,
-  fields: readonly string[] | undefined,
-  plan: Readonly<{
-    resource: "section" | "project";
-    gid: string;
-    path: string;
-    data: { task: string } | { project: string };
-    outcomeUnknownHint: string;
-  }>,
+  resource: keyof typeof membershipWrites,
+  gid: string,
+  fields?: readonly string[],
 ): Promise<Result<Task, TaskWriteError>> {
-  if (!/^\d+$/.test(taskId) || !/^\d+$/.test(plan.gid)) {
+  if (!/^\d+$/.test(taskId) || !/^\d+$/.test(gid)) {
     return err({
       kind: "invalid_response",
-      message: `Task and ${plan.resource} GIDs must be digit-only`,
+      message: `Task and ${resource} GIDs must be digit-only`,
     });
   }
 
@@ -135,6 +145,7 @@ async function writeTaskMembership(
     return err(mapResourceError(read.error, "Task not found"));
   }
 
+  const plan = membershipWrites[resource](taskId, gid);
   const write = await transport.request(
     token,
     plan.path,
@@ -147,7 +158,7 @@ async function writeTaskMembership(
   );
   return write.ok
     ? ok(read.value.data)
-    : err(mapResourceError(write.error, `Task or ${plan.resource} not found`));
+    : err(mapResourceError(write.error, `Task or ${resource} not found`));
 }
 
 export async function moveTaskToSection(
@@ -157,14 +168,14 @@ export async function moveTaskToSection(
   sectionGid: string,
   fields?: readonly string[],
 ): Promise<Result<Task, TaskWriteError>> {
-  return writeTaskMembership(transport, token, taskId, fields, {
-    resource: "section",
-    gid: sectionGid,
-    path: `sections/${sectionGid}/addTask`,
-    data: { task: taskId },
-    outcomeUnknownHint:
-      "List tasks in the destination section and look for the task before retrying.",
-  });
+  return writeTaskMembership(
+    transport,
+    token,
+    taskId,
+    "section",
+    sectionGid,
+    fields,
+  );
 }
 
 export async function addTaskToProject(
@@ -174,12 +185,12 @@ export async function addTaskToProject(
   projectGid: string,
   fields?: readonly string[],
 ): Promise<Result<Task, TaskWriteError>> {
-  return writeTaskMembership(transport, token, taskId, fields, {
-    resource: "project",
-    gid: projectGid,
-    path: `tasks/${taskId}/addProject`,
-    data: { project: projectGid },
-    outcomeUnknownHint:
-      "Read the task's projects with tasks get --fields=projects.gid before retrying.",
-  });
+  return writeTaskMembership(
+    transport,
+    token,
+    taskId,
+    "project",
+    projectGid,
+    fields,
+  );
 }
