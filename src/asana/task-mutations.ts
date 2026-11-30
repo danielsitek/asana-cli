@@ -99,17 +99,23 @@ export async function setTaskParent(
   return ok(result.value.data);
 }
 
-export async function moveTaskToSection(
+async function writeTaskMembership(
   transport: AsanaHttpTransport,
   token: string,
   taskId: string,
-  sectionGid: string,
-  fields?: readonly string[],
+  fields: readonly string[] | undefined,
+  plan: Readonly<{
+    resource: "section" | "project";
+    gid: string;
+    path: string;
+    data: { task: string } | { project: string };
+    outcomeUnknownHint: string;
+  }>,
 ): Promise<Result<Task, TaskWriteError>> {
-  if (!/^\d+$/.test(taskId) || !/^\d+$/.test(sectionGid)) {
+  if (!/^\d+$/.test(taskId) || !/^\d+$/.test(plan.gid)) {
     return err({
       kind: "invalid_response",
-      message: "Task and section GIDs must be digit-only",
+      message: `Task and ${plan.resource} GIDs must be digit-only`,
     });
   }
 
@@ -129,20 +135,36 @@ export async function moveTaskToSection(
     return err(mapResourceError(read.error, "Task not found"));
   }
 
-  const moved = await transport.request(
+  const write = await transport.request(
     token,
-    `sections/${sectionGid}/addTask`,
+    plan.path,
     {
       method: "POST",
-      outcomeUnknownHint:
-        "List tasks in the destination section and look for the task before retrying.",
-      body: { data: { task: taskId } },
+      outcomeUnknownHint: plan.outcomeUnknownHint,
+      body: { data: plan.data },
     },
     z.object({ data: z.object({}).passthrough() }),
   );
-  return moved.ok
+  return write.ok
     ? ok(read.value.data)
-    : err(mapResourceError(moved.error, "Task or section not found"));
+    : err(mapResourceError(write.error, `Task or ${plan.resource} not found`));
+}
+
+export async function moveTaskToSection(
+  transport: AsanaHttpTransport,
+  token: string,
+  taskId: string,
+  sectionGid: string,
+  fields?: readonly string[],
+): Promise<Result<Task, TaskWriteError>> {
+  return writeTaskMembership(transport, token, taskId, fields, {
+    resource: "section",
+    gid: sectionGid,
+    path: `sections/${sectionGid}/addTask`,
+    data: { task: taskId },
+    outcomeUnknownHint:
+      "List tasks in the destination section and look for the task before retrying.",
+  });
 }
 
 export async function addTaskToProject(
@@ -152,41 +174,12 @@ export async function addTaskToProject(
   projectGid: string,
   fields?: readonly string[],
 ): Promise<Result<Task, TaskWriteError>> {
-  if (!/^\d+$/.test(taskId) || !/^\d+$/.test(projectGid)) {
-    return err({
-      kind: "invalid_response",
-      message: "Task and project GIDs must be digit-only",
-    });
-  }
-
-  const selection = mutationFieldSelection(fields);
-  const read = await transport.request(
-    token,
-    `tasks/${taskId}`,
-    {
-      method: "GET",
-      ...(selection.searchParams === undefined
-        ? {}
-        : { searchParams: selection.searchParams }),
-    },
-    z.object({ data: buildMutatedTaskSchema(selection.fields) }),
-  );
-  if (!read.ok) {
-    return err(mapResourceError(read.error, "Task not found"));
-  }
-
-  const added = await transport.request(
-    token,
-    `tasks/${taskId}/addProject`,
-    {
-      method: "POST",
-      outcomeUnknownHint:
-        "Read the task's projects with tasks get --fields=projects.gid before retrying.",
-      body: { data: { project: projectGid } },
-    },
-    z.object({ data: z.object({}).passthrough() }),
-  );
-  return added.ok
-    ? ok(read.value.data)
-    : err(mapResourceError(added.error, "Task or project not found"));
+  return writeTaskMembership(transport, token, taskId, fields, {
+    resource: "project",
+    gid: projectGid,
+    path: `tasks/${taskId}/addProject`,
+    data: { project: projectGid },
+    outcomeUnknownHint:
+      "Read the task's projects with tasks get --fields=projects.gid before retrying.",
+  });
 }
