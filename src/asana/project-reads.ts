@@ -16,6 +16,7 @@ import {
 import {
   hasOwn,
   knownFieldsAreValid,
+  type FieldValidator,
   isString,
   isDigitOnlyGid,
   isRecord,
@@ -67,25 +68,23 @@ const OPTIONAL_CUSTOM_FIELD_DEFINITION_FIELDS = new Set([
   "precision",
 ]);
 
+const customFieldValidators: readonly FieldValidator[] = [
+  ["gid", isDigitOnlyGid],
+  ["name", isString],
+  ["resource_subtype", isString],
+  ["format", isString],
+  ["precision", (n) => typeof n === "number" && Number.isInteger(n) && n >= 0],
+  ["currency_code", nullableStringIsValid],
+  ["custom_label", nullableStringIsValid],
+  ["custom_label_position", nullableStringIsValid],
+  [
+    "enum_options",
+    (options) => Array.isArray(options) && options.every(enumOptionIsValid),
+  ],
+];
+
 const customFieldIsValid = (value: unknown): boolean =>
-  isRecord(value) &&
-  knownFieldsAreValid(value, [
-    ["gid", isDigitOnlyGid],
-    ["name", isString],
-    ["resource_subtype", isString],
-    ["format", isString],
-    [
-      "precision",
-      (n) => typeof n === "number" && Number.isInteger(n) && n >= 0,
-    ],
-    ["currency_code", nullableStringIsValid],
-    ["custom_label", nullableStringIsValid],
-    ["custom_label_position", nullableStringIsValid],
-    [
-      "enum_options",
-      (options) => Array.isArray(options) && options.every(enumOptionIsValid),
-    ],
-  ]);
+  isRecord(value) && knownFieldsAreValid(value, customFieldValidators);
 
 const applicableCustomFieldSettingFields = (
   value: Record<string, unknown>,
