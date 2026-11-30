@@ -47,17 +47,34 @@ export async function getTask(
   return ok(result.value.data);
 }
 
+type TaskPageOptions = Readonly<{
+  fields: readonly string[];
+  limit: number;
+  offset?: string;
+}>;
+
+type ResourceTaskPageOptions = TaskPageOptions &
+  Readonly<{ completedSince: string }>;
+
+const taskSourcePaths = {
+  Section: (gid: string) => `sections/${gid}/tasks`,
+  Project: (gid: string) => `projects/${gid}/tasks`,
+  "Parent task": (gid: string) => `tasks/${gid}/subtasks`,
+};
+
 async function getTasksForResource(
   transport: AsanaHttpTransport,
   token: string,
-  path: string,
-  options: Readonly<{
-    fields: readonly string[];
-    limit: number;
-    offset?: string;
-    completedSince?: string;
-  }>,
+  source: keyof typeof taskSourcePaths,
+  gid: string,
+  options: TaskPageOptions & Readonly<{ completedSince?: string }>,
 ): Promise<Result<TaskListPage, TaskReadError>> {
+  if (!/^\d+$/.test(gid)) {
+    return err({
+      kind: "invalid_response",
+      message: `${source} GID is not digit-only`,
+    });
+  }
   if (
     !Number.isSafeInteger(options.limit) ||
     options.limit < 1 ||
@@ -71,7 +88,7 @@ async function getTasksForResource(
 
   const result = await transport.request(
     token,
-    path,
+    taskSourcePaths[source](gid),
     {
       method: "GET",
       searchParams: {
@@ -100,72 +117,31 @@ export async function getSectionTasks(
   transport: AsanaHttpTransport,
   token: string,
   sectionGid: string,
-  options: Readonly<{
-    fields: readonly string[];
-    limit: number;
-    offset?: string;
-    completedSince: string;
-  }>,
+  options: ResourceTaskPageOptions,
 ): Promise<Result<TaskListPage, TaskReadError>> {
-  if (!/^\d+$/.test(sectionGid)) {
-    return err({
-      kind: "invalid_response",
-      message: "Section GID is not digit-only",
-    });
-  }
-  return getTasksForResource(
-    transport,
-    token,
-    `sections/${sectionGid}/tasks`,
-    options,
-  );
+  return getTasksForResource(transport, token, "Section", sectionGid, options);
 }
 
 export async function getProjectTasks(
   transport: AsanaHttpTransport,
   token: string,
   projectGid: string,
-  options: Readonly<{
-    fields: readonly string[];
-    limit: number;
-    offset?: string;
-    completedSince: string;
-  }>,
+  options: ResourceTaskPageOptions,
 ): Promise<Result<TaskListPage, TaskReadError>> {
-  if (!/^\d+$/.test(projectGid)) {
-    return err({
-      kind: "invalid_response",
-      message: "Project GID is not digit-only",
-    });
-  }
-  return getTasksForResource(
-    transport,
-    token,
-    `projects/${projectGid}/tasks`,
-    options,
-  );
+  return getTasksForResource(transport, token, "Project", projectGid, options);
 }
 
 export async function getTaskSubtasks(
   transport: AsanaHttpTransport,
   token: string,
   parentGid: string,
-  options: Readonly<{
-    fields: readonly string[];
-    limit: number;
-    offset?: string;
-  }>,
+  options: TaskPageOptions,
 ): Promise<Result<TaskListPage, TaskReadError>> {
-  if (!/^\d+$/.test(parentGid)) {
-    return err({
-      kind: "invalid_response",
-      message: "Parent task GID is not digit-only",
-    });
-  }
   return getTasksForResource(
     transport,
     token,
-    `tasks/${parentGid}/subtasks`,
+    "Parent task",
+    parentGid,
     options,
   );
 }
