@@ -3,6 +3,7 @@ import type {
   DiscoveredMyTaskSections,
   DiscoveredMyTasks,
   DiscoveryError,
+  MyTaskSectionsDiscoveryGateway,
 } from "../config/index.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import { type AsanaHttpTransport } from "./http-transport.ts";
@@ -164,10 +165,11 @@ export async function discoverMyTaskSections(
 
 export async function discoverMyTasks(
   transport: AsanaHttpTransport,
+  reader: MyTaskSectionsDiscoveryGateway,
   token: string,
   workspaceGid: string,
 ): Promise<Result<DiscoveredMyTasks, DiscoveryError>> {
-  const sections = await discoverMyTaskSections(transport, token, workspaceGid);
+  const sections = await reader.discoverMyTaskSections(token, workspaceGid);
   if (!sections.ok) return sections;
   const utlGid = sections.value.userTaskListGid;
 
