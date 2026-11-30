@@ -1,19 +1,75 @@
-import { collectPages } from "../pagination/index.ts";
+import { collectPages, type ListMeta } from "../pagination/index.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import { projectFields } from "../utils/project-fields.ts";
 import type {
-  MySectionResolver,
-  PreparedTaskListRead,
+  ResourceSelector,
   Task,
-  TaskListAssigneeFilter,
-  TaskListDependencies,
-  TaskListGateway,
-  TaskListMeta,
-  TaskListPage,
-  TaskListSource,
   TaskReadError,
   TaskUpdateError,
 } from "./index.ts";
+import type {
+  PreparedTaskListRead,
+  TaskListAssigneeFilter,
+  TaskListSource,
+} from "./task-list-preparation.ts";
+
+export type TaskListMeta = ListMeta;
+
+export type TaskListPage = Readonly<{
+  tasks: readonly Task[];
+  nextOffset?: string;
+}>;
+
+export interface TaskListGateway {
+  getSectionTasks(
+    token: string,
+    sectionGid: string,
+    options: Readonly<{
+      fields: readonly string[];
+      limit: number;
+      offset?: string;
+      completedSince: string;
+    }>,
+  ): Promise<Result<TaskListPage, TaskReadError>>;
+
+  getProjectTasks(
+    token: string,
+    projectGid: string,
+    options: Readonly<{
+      fields: readonly string[];
+      limit: number;
+      offset?: string;
+      completedSince: string;
+    }>,
+  ): Promise<Result<TaskListPage, TaskReadError>>;
+
+  getTaskSubtasks(
+    token: string,
+    parentGid: string,
+    options: Readonly<{
+      fields: readonly string[];
+      limit: number;
+      offset?: string;
+    }>,
+  ): Promise<Result<TaskListPage, TaskReadError>>;
+}
+
+export type ResolvedMySection = Readonly<{ sectionGid: string }>;
+
+export interface MySectionResolver {
+  resolve(
+    token: string,
+    selector: ResourceSelector,
+  ): Promise<Result<ResolvedMySection, TaskUpdateError>>;
+}
+
+export type TaskListDependencies = Readonly<{
+  reader: TaskListGateway;
+  mySectionResolver?: MySectionResolver;
+  resolveAuthenticatedUserGid: (
+    token: string,
+  ) => Promise<Result<string, TaskReadError>>;
+}>;
 
 const EPOCH_COMPLETED_SINCE = "1970-01-01T00:00:00.000Z";
 

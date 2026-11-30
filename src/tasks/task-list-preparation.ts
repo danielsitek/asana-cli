@@ -1,16 +1,10 @@
 import {
   prepareListBounds,
   type ListBounds,
-  type ListMeta,
   type ListOptions,
 } from "../pagination/index.ts";
 import { err, ok, type Result } from "../shared/result.ts";
-import type {
-  ResourceSelector,
-  Task,
-  TaskReadError,
-  TaskUpdateError,
-} from "./index.ts";
+import type { ResourceSelector } from "./index.ts";
 import { parseTaskId, prepareSelectedFields } from "./task-input.ts";
 
 type TaskListPreparationError = Readonly<{
@@ -70,8 +64,6 @@ export type TaskListAssigneeFilter = Readonly<
   { kind: "me" } | { kind: "gid"; value: string }
 >;
 
-export type TaskListMeta = ListMeta;
-
 export type PreparedTaskListRead = ListBounds &
   Readonly<{
     source: TaskListSource;
@@ -80,62 +72,6 @@ export type PreparedTaskListRead = ListBounds &
     outputFields: readonly string[];
     requestFields: readonly string[];
   }>;
-
-export type TaskListPage = Readonly<{
-  tasks: readonly Task[];
-  nextOffset?: string;
-}>;
-
-export interface TaskListGateway {
-  getSectionTasks(
-    token: string,
-    sectionGid: string,
-    options: Readonly<{
-      fields: readonly string[];
-      limit: number;
-      offset?: string;
-      completedSince: string;
-    }>,
-  ): Promise<Result<TaskListPage, TaskReadError>>;
-
-  getProjectTasks(
-    token: string,
-    projectGid: string,
-    options: Readonly<{
-      fields: readonly string[];
-      limit: number;
-      offset?: string;
-      completedSince: string;
-    }>,
-  ): Promise<Result<TaskListPage, TaskReadError>>;
-
-  getTaskSubtasks(
-    token: string,
-    parentGid: string,
-    options: Readonly<{
-      fields: readonly string[];
-      limit: number;
-      offset?: string;
-    }>,
-  ): Promise<Result<TaskListPage, TaskReadError>>;
-}
-
-export type ResolvedMySection = Readonly<{ sectionGid: string }>;
-
-export interface MySectionResolver {
-  resolve(
-    token: string,
-    selector: ResourceSelector,
-  ): Promise<Result<ResolvedMySection, TaskUpdateError>>;
-}
-
-export type TaskListDependencies = Readonly<{
-  reader: TaskListGateway;
-  mySectionResolver?: MySectionResolver;
-  resolveAuthenticatedUserGid: (
-    token: string,
-  ) => Promise<Result<string, TaskReadError>>;
-}>;
 
 export const DEFAULT_TASK_LIST_FIELDS = [
   "gid",

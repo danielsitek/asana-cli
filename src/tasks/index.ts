@@ -6,18 +6,20 @@ export { parseTaskId, validateFieldList } from "./task-input.ts";
 export {
   DEFAULT_TASK_LIST_FIELDS,
   prepareTaskListRead,
-  type MySectionResolver,
   type PreparedTaskListRead,
-  type ResolvedMySection,
   type TaskListAssigneeFilter,
+  type TaskListOptions,
+  type TaskListSource,
+} from "./task-list-preparation.ts";
+export {
+  executeTaskListRead,
+  type MySectionResolver,
+  type ResolvedMySection,
   type TaskListDependencies,
   type TaskListGateway,
   type TaskListMeta,
-  type TaskListOptions,
   type TaskListPage,
-  type TaskListSource,
-} from "./task-list-preparation.ts";
-export { executeTaskListRead } from "./task-list-read.ts";
+} from "./task-list-read.ts";
 export {
   prepareTaskCreate,
   prepareTaskCreateWithConfig,
