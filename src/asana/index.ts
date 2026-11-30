@@ -21,6 +21,8 @@ import type {
 } from "../projects/index.ts";
 import {
   type TaskGateway,
+  type TaskMutation,
+  type TaskCreationTarget,
   type TaskCreationGateway,
   type TaskTargetReader,
   type TaskListGateway,
@@ -35,6 +37,7 @@ import {
   AsanaHttpTransport,
   type HttpTransportOptions,
 } from "./http-transport.ts";
+import type { TaskStoriesOptions } from "./stories.ts";
 import { listWorkspaces } from "./workspace-reads.ts";
 import {
   listProjects,
@@ -114,117 +117,168 @@ export class AsanaHttpClient
     return ok({ gid: result.value.data.gid, name: result.value.data.name });
   }
 
-  listTaskAttachments(
-    ...args: Parameters<AttachmentGateway["listTaskAttachments"]>
+  async listTaskAttachments(
+    token: string,
+    taskId: string,
+    options: Parameters<AttachmentGateway["listTaskAttachments"]>[2],
   ) {
-    return listTaskAttachments(this.#transport, ...args);
+    return listTaskAttachments(this.#transport, token, taskId, options);
   }
 
-  getAttachment(...args: Parameters<AttachmentGateway["getAttachment"]>) {
-    return getAttachment(this.#transport, ...args);
+  async getAttachment(token: string, gid: string) {
+    return getAttachment(this.#transport, token, gid);
   }
 
-  listWorkspaces(...args: Parameters<WorkspaceGateway["listWorkspaces"]>) {
-    return listWorkspaces(this.#transport, ...args);
-  }
-
-  listProjects(...args: Parameters<ProjectGateway["listProjects"]>) {
-    return listProjects(this.#transport, ...args);
-  }
-
-  getProject(...args: Parameters<ProjectReadGateway["getProject"]>) {
-    return getProject(this.#transport, ...args);
-  }
-
-  listProjectSections(
-    ...args: Parameters<ProjectSectionGateway["listProjectSections"]>
+  async listWorkspaces(
+    token: string,
+    options: Parameters<WorkspaceGateway["listWorkspaces"]>[1],
   ) {
-    return listProjectSections(this.#transport, ...args);
+    return listWorkspaces(this.#transport, token, options);
   }
 
-  listProjectCustomFieldSettings(
-    ...args: Parameters<
+  async listProjects(
+    token: string,
+    workspaceGid: string,
+    options: Parameters<ProjectGateway["listProjects"]>[2],
+  ) {
+    return listProjects(this.#transport, token, workspaceGid, options);
+  }
+
+  async getProject(request: Parameters<ProjectReadGateway["getProject"]>[0]) {
+    return getProject(this.#transport, request);
+  }
+
+  async listProjectSections(
+    request: Parameters<ProjectSectionGateway["listProjectSections"]>[0],
+  ) {
+    return listProjectSections(this.#transport, request);
+  }
+
+  async listProjectCustomFieldSettings(
+    request: Parameters<
       ProjectCustomFieldSettingGateway["listProjectCustomFieldSettings"]
-    >
+    >[0],
   ) {
-    return listProjectCustomFieldSettings(this.#transport, ...args);
+    return listProjectCustomFieldSettings(this.#transport, request);
   }
 
-  discoverMyTaskSections(
-    ...args: Parameters<
-      MyTaskSectionsDiscoveryGateway["discoverMyTaskSections"]
-    >
+  async discoverMyTaskSections(token: string, workspaceGid: string) {
+    return discoverMyTaskSections(this.#transport, token, workspaceGid);
+  }
+
+  async discoverMyTasks(token: string, workspaceGid: string) {
+    return discoverMyTasks(this.#transport, this, token, workspaceGid);
+  }
+
+  async getTask(token: string, taskId: string, fields: readonly string[]) {
+    return getTask(this.#transport, token, taskId, fields);
+  }
+
+  async updateTask(
+    token: string,
+    taskId: string,
+    mutation: TaskMutation,
+    fields?: readonly string[],
   ) {
-    return discoverMyTaskSections(this.#transport, ...args);
+    return updateTask(this.#transport, token, taskId, mutation, fields);
   }
 
-  discoverMyTasks(
-    ...args: Parameters<MyTasksDiscoveryGateway["discoverMyTasks"]>
+  async setTaskParent(
+    token: string,
+    taskId: string,
+    parentId: string | null,
+    fields?: readonly string[],
   ) {
-    return discoverMyTasks(this.#transport, this, ...args);
+    return setTaskParent(this.#transport, token, taskId, parentId, fields);
   }
 
-  getTask(...args: Parameters<TaskGateway["getTask"]>) {
-    return getTask(this.#transport, ...args);
-  }
-
-  updateTask(...args: Parameters<TaskMutationGateway["updateTask"]>) {
-    return updateTask(this.#transport, ...args);
-  }
-
-  setTaskParent(
-    ...args: Parameters<TaskParentMutationGateway["setTaskParent"]>
+  async moveTaskToSection(
+    token: string,
+    taskId: string,
+    sectionGid: string,
+    fields?: readonly string[],
   ) {
-    return setTaskParent(this.#transport, ...args);
+    return moveTaskToSection(
+      this.#transport,
+      token,
+      taskId,
+      sectionGid,
+      fields,
+    );
   }
 
-  moveTaskToSection(
-    ...args: Parameters<TaskSectionMutationGateway["moveTaskToSection"]>
+  async addTaskToProject(
+    token: string,
+    taskId: string,
+    projectGid: string,
+    fields?: readonly string[],
   ) {
-    return moveTaskToSection(this.#transport, ...args);
+    return addTaskToProject(this.#transport, token, taskId, projectGid, fields);
   }
 
-  addTaskToProject(
-    ...args: Parameters<TaskProjectMutationGateway["addTaskToProject"]>
+  async inspectTaskTarget(token: string, target: TaskCreationTarget) {
+    return inspectTaskTarget(this.#transport, this, token, target);
+  }
+
+  async createTask(
+    token: string,
+    target: TaskCreationTarget,
+    mutation: TaskMutation,
+    fields?: readonly string[],
   ) {
-    return addTaskToProject(this.#transport, ...args);
+    return createTask(this.#transport, token, target, mutation, fields);
   }
 
-  inspectTaskTarget(
-    ...args: Parameters<TaskTargetReader["inspectTaskTarget"]>
+  async getTaskStories(
+    token: string,
+    taskId: string,
+    options: TaskStoriesOptions,
   ) {
-    return inspectTaskTarget(this.#transport, this, ...args);
+    return getTaskStories(this.#transport, token, taskId, options);
   }
 
-  createTask(...args: Parameters<TaskCreationGateway["createTask"]>) {
-    return createTask(this.#transport, ...args);
-  }
-
-  getTaskStories(...args: Parameters<TaskStoryGateway["getTaskStories"]>) {
-    return getTaskStories(this.#transport, ...args);
-  }
-
-  getSectionTasks(...args: Parameters<TaskListGateway["getSectionTasks"]>) {
-    return getSectionTasks(this.#transport, ...args);
-  }
-
-  getProjectTasks(...args: Parameters<TaskListGateway["getProjectTasks"]>) {
-    return getProjectTasks(this.#transport, ...args);
-  }
-
-  getTaskSubtasks(...args: Parameters<TaskListGateway["getTaskSubtasks"]>) {
-    return getTaskSubtasks(this.#transport, ...args);
-  }
-
-  getCommentReplyTarget(
-    ...args: Parameters<TaskCommentCreationGateway["getCommentReplyTarget"]>
+  async getSectionTasks(
+    token: string,
+    sectionGid: string,
+    options: Parameters<TaskListGateway["getSectionTasks"]>[2],
   ) {
-    return getCommentReplyTarget(this.#transport, ...args);
+    return getSectionTasks(this.#transport, token, sectionGid, options);
   }
 
-  createTaskComment(
-    ...args: Parameters<TaskCommentCreationGateway["createTaskComment"]>
+  async getProjectTasks(
+    token: string,
+    projectGid: string,
+    options: Parameters<TaskListGateway["getProjectTasks"]>[2],
   ) {
-    return createTaskComment(this.#transport, ...args);
+    return getProjectTasks(this.#transport, token, projectGid, options);
+  }
+
+  async getTaskSubtasks(
+    token: string,
+    parentGid: string,
+    options: Parameters<TaskListGateway["getTaskSubtasks"]>[2],
+  ) {
+    return getTaskSubtasks(this.#transport, token, parentGid, options);
+  }
+
+  async getCommentReplyTarget(token: string, storyId: string) {
+    return getCommentReplyTarget(this.#transport, token, storyId);
+  }
+
+  async createTaskComment(
+    token: string,
+    taskId: string,
+    text: string,
+    fields: readonly string[],
+    parentCommentGid?: string,
+  ) {
+    return createTaskComment(
+      this.#transport,
+      token,
+      taskId,
+      text,
+      fields,
+      parentCommentGid,
+    );
   }
 }
