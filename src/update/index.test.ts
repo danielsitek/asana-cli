@@ -13,7 +13,7 @@ describe("update check", () => {
   test("returns a newer release from a fresh cache without fetching", async () => {
     let fetched = false;
     const notice = await checkForUpdate({
-      currentVersion: "0.5.0",
+      currentVersion: "0.5.0+abcdef12",
       cacheDirectory,
       now: () => UPDATE_CHECK_INTERVAL_MS,
       readFile: async (path) => {
@@ -33,7 +33,7 @@ describe("update check", () => {
 
     expect(fetched).toBe(false);
     expect(notice).toEqual({
-      currentVersion: "0.5.0",
+      currentVersion: "0.5.0+abcdef12",
       latestVersion: "0.6.0",
       releaseUrl:
         "https://github.com/danielsitek/asana-cli/releases/tag/v0.6.0",

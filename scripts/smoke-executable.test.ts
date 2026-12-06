@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { version } from "../package.json";
+import { checkoutVersion } from "../src/version.ts";
 import { bundledInstallationContents } from "../src/skill/index.ts";
 import { runExecutableSmoke } from "./smoke-executable.ts";
 
@@ -44,7 +44,7 @@ fi
 if [ "$*" = "${failedCommand}" ]; then exit 99; fi
 case "$*" in
   '') printf 'Usage: asana-cli\\n' ;;
-  --version) printf '${version}\\n' ;;
+  --version) printf '${checkoutVersion()}\\n' ;;
   'tasks get invalid') printf 'error: Invalid task identifier "invalid". Use a task GID or Asana task URL.\\n\\nUsage: asana-cli tasks get\\n' >&2; exit 2 ;;
   'tasks get invalid --json') printf '%s\\n' '{"error":{"code":"invalid_usage","message":"Invalid task identifier \\"invalid\\". Use a task GID or Asana task URL.","retryable":false,"usage":"asana-cli tasks get [options] <id>"}}' >&2; exit 2 ;;
   'completion zsh') printf '#compdef asana-cli\\n' ;;

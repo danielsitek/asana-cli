@@ -70,7 +70,7 @@ const parseVersion = (
 
 const isNewerVersion = (candidate: string, current: string): boolean => {
   const candidateParts = parseVersion(candidate);
-  const currentParts = parseVersion(current);
+  const currentParts = parseVersion(current.replace(/\+[0-9a-f]+$/, ""));
   if (!candidateParts || !currentParts) return false;
   for (let index = 0; index < candidateParts.length; index += 1) {
     const candidatePart = candidateParts[index];
