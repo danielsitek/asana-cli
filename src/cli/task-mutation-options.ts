@@ -13,7 +13,7 @@ export const withTaskMutationOptions = (command: Command): Command =>
     .option("--section <gid>", "place or move in any project section")
     .option(
       "--custom-field <field:value>",
-      "set a number or enum My Tasks custom field by GID or @alias; enum value is an option GID or exact name; repeatable",
+      "set a My Tasks field by GID or @alias; tasks update also accepts a field GID from a current project; use a number, enabled enum option GID or exact name, or null; repeatable",
       (value: string, previous: readonly string[] | undefined) => [
         ...(previous ?? []),
         value,

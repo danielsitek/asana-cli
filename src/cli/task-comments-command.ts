@@ -84,7 +84,7 @@ export const registerTaskCommentsCommand = (
     .option("--all", "return all comments within the scan cap; requires --max")
     .option(
       "--latest <n>",
-      "return the newest N comments after exhausting the source; requires --max",
+      "return the newest N comments after exhausting the source; requires --max; incompatible with --all and --offset",
     )
     .action(async (idArg: string, options: TaskCommentsOptions) => {
       context.complete(await runTaskComments(context, idArg, options));
