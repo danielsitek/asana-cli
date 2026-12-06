@@ -53,7 +53,7 @@ The `/1/` forms also accept trailing path segments, query parameters, and fragme
 Consult `asana-cli <group> <command> --help` for flags or `asana-cli capabilities --json` for the installed command contract. Scope the lookup to a group or command, for example `asana-cli capabilities tasks attach --json`. Check its markers for pagination, file transfers, overwrites, and partial results.
 
 - For My Tasks sections and custom fields, verify the final assignee is the authenticated user. For a project custom field, verify the task belongs to the project and read its field settings. Use `custom_field.gid` for the field and an enabled option for an enum value. Aliases apply only to My Tasks.
-- To download a task attachment, use its GID with `attachments download`. Confirm the destination before overwriting an existing file.
+- To download a task attachment, use its GID with `attachments download`. Overwriting an existing file requires `--force`.
 - If an inline upload partially succeeds, inspect `completed.upload` before retrying. Repeating the upload creates another attachment.
 
 ## Personal default assignee (`tasks create` only)
@@ -92,7 +92,7 @@ its effect in Asana before retrying.
 
 File against `danielsitek/asana-cli` for two cases only:
 
-- **Bug** (`--label bug`): exit 6, or exit 4/5 on a command that the installed CLI's help confirms was well-formed. Exit 2 and 3 mean fix the command or the environment — do not file for those.
+- **Bug** (`--label bug`): file for exit 6, or for exit 4/5 when the result still contradicts the installed CLI contract after following its recovery guidance. A missing resource (`not_found`) and an exhausted scan budget (`scan_limit`) are expected outcomes. For exit 2 or 3, correct the command or environment.
 - **Feature request** (`--label enhancement`): the workflow needs something the installed CLI’s capabilities do not cover — don't work around it by calling the Asana API/SDK/MCP/curl directly.
 
 Always write the title and body in English, regardless of the conversation language.
