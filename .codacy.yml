@@ -27,7 +27,9 @@ engines:
       - "src/tasks/index.test.ts"
       - "src/update/index.test.ts"
       - "src/utils/project-fields.test.ts"
+      - "src/version.test.ts"
       - "src/workspaces/index.test.ts"
+      - "test/skill-contract.test.ts"
       - "test/smoke.test.ts"
   lizard:
     exclude_paths:

@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 
 import { z } from "zod";
 
+import { checkoutVersion } from "../src/version.ts";
+
 type CommandResult = Readonly<{
   exitCode: number;
   stdout: string;
@@ -58,9 +60,7 @@ const requireResult = (
 };
 
 const checkCoreCommands = async (binary: string): Promise<void> => {
-  const { version } = packageManifest.parse(
-    await Bun.file(new URL("../package.json", import.meta.url)).json(),
-  );
+  const version = checkoutVersion();
   requireResult(
     await runCommand(binary, []),
     { exitCode: 0, stdoutIncludes: "Usage: asana-cli", stderr: "" },

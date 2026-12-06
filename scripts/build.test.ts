@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { checkoutVersion } from "../src/version.ts";
 import { releaseTargets, runBuild } from "./build.ts";
 
 describe("release build interface", () => {
@@ -18,7 +19,7 @@ describe("release build interface", () => {
         autoloadDotenv: false,
         autoloadBunfig: false,
       },
-      define: { __APP_VERSION__: JSON.stringify("0.14.0") },
+      define: { __APP_VERSION__: JSON.stringify(checkoutVersion()) },
     });
     expect(configs[0]).not.toHaveProperty("bytecode");
   });

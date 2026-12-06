@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { z } from "zod";
+import { checkoutVersion } from "../src/version.ts";
 
 export const releaseTargets = {
   "darwin-arm64": "bun-darwin-arm64",
@@ -20,8 +20,6 @@ type BuildResult = Readonly<{
 type BuildExecutable = (
   config: Bun.BuildConfig,
 ) => Promise<BuildResult> | BuildResult;
-
-const packageManifest = z.object({ version: z.string().min(1) });
 
 const releaseTargetNames = Object.keys(releaseTargets) as ReleaseTarget[];
 
@@ -44,9 +42,7 @@ export const runBuild = async (
   args: readonly string[],
   build: BuildExecutable = Bun.build,
 ): Promise<readonly string[]> => {
-  const { version } = packageManifest.parse(
-    await Bun.file(new URL("../package.json", import.meta.url)).json(),
-  );
+  const version = checkoutVersion();
   const outputs: string[] = [];
 
   for (const target of selectedTargets(args)) {

@@ -4,7 +4,7 @@ description: Use asana-cli to read or update Asana data, manage attachments and 
 allowed-tools: Bash(asana-cli *) Bash(gh issue list *) Bash(gh label list *) Bash(gh issue view *)
 ---
 
-`asana-cli` is already installed; invoke it directly. Every Asana operation goes through it — never call the Asana REST API, an SDK, a MCP, or curl to route around a missing command; that risks handling `ASANA_CLI_TOKEN` outside its one sanctioned path (the CLI never accepts the token as an argument). If a workflow needs something the CLI doesn't expose, stop and use the closest supported primitive, or follow "Filing a CLI issue" below with the `enhancement` label instead of working around it.
+Run `asana-cli --version` and compare the version before any `+` suffix with the minimum CLI version for this skill, **0.14.0**. If it is older, update the CLI before following these workflows. For a development build, use `asana-cli capabilities --json` to confirm the commands and flags available at that revision. Every Asana operation goes through it — never call the Asana REST API, an SDK, a MCP, or curl to route around a missing command; that risks handling `ASANA_CLI_TOKEN` outside its one sanctioned path (the CLI never accepts the token as an argument). If a workflow needs something the CLI doesn't expose, stop and use the closest supported primitive, or follow "Filing a CLI issue" below with the `enhancement` label instead of working around it.
 
 ## Project initialization
 
