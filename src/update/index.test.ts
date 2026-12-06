@@ -10,35 +10,38 @@ const cacheDirectory = "/cache/asana-cli";
 const cachePath = `${cacheDirectory}/update-check.json`;
 
 describe("update check", () => {
-  test("returns a newer release from a fresh cache without fetching", async () => {
-    let fetched = false;
-    const notice = await checkForUpdate({
-      currentVersion: "0.5.0+abcdef12",
-      cacheDirectory,
-      now: () => UPDATE_CHECK_INTERVAL_MS,
-      readFile: async (path) => {
-        expect(path).toBe(cachePath);
-        return JSON.stringify({
-          checkedAt: 1,
-          latestVersion: "0.6.0",
-          releaseUrl:
-            "https://github.com/danielsitek/asana-cli/releases/tag/v0.6.0",
-        });
-      },
-      fetch: async () => {
-        fetched = true;
-        throw new Error("unexpected fetch");
-      },
-    });
+  test.each(["0.5.0", "0.5.0+abcdef12", "0.5.0+unknown"])(
+    "returns a newer cached release for %s without fetching",
+    async (currentVersion) => {
+      let fetched = false;
+      const notice = await checkForUpdate({
+        currentVersion,
+        cacheDirectory,
+        now: () => UPDATE_CHECK_INTERVAL_MS,
+        readFile: async (path) => {
+          expect(path).toBe(cachePath);
+          return JSON.stringify({
+            checkedAt: 1,
+            latestVersion: "0.6.0",
+            releaseUrl:
+              "https://github.com/danielsitek/asana-cli/releases/tag/v0.6.0",
+          });
+        },
+        fetch: async () => {
+          fetched = true;
+          throw new Error("unexpected fetch");
+        },
+      });
 
-    expect(fetched).toBe(false);
-    expect(notice).toEqual({
-      currentVersion: "0.5.0+abcdef12",
-      latestVersion: "0.6.0",
-      releaseUrl:
-        "https://github.com/danielsitek/asana-cli/releases/tag/v0.6.0",
-    });
-  });
+      expect(fetched).toBe(false);
+      expect(notice).toEqual({
+        currentVersion,
+        latestVersion: "0.6.0",
+        releaseUrl:
+          "https://github.com/danielsitek/asana-cli/releases/tag/v0.6.0",
+      });
+    },
+  );
 
   test("fetches and caches the latest GitHub release after the interval", async () => {
     let writtenPath = "";
