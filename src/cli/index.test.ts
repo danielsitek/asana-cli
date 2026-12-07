@@ -211,7 +211,10 @@ describe("attachment commands", () => {
           }),
         setTaskHtmlNotes: async (_token, _taskId, html) => {
           htmlWritten = html;
-          return err({ kind: "api", message: "private server detail" });
+          return err({
+            kind: "permission_denied",
+            message: "private server detail",
+          });
         },
       };
       const dependencies: ExecuteDependencies = {
@@ -228,7 +231,9 @@ describe("attachment commands", () => {
         dependencies,
       );
       expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain("inline");
+      expect(result.stderr).toBe(
+        "partial write: inline: Asana permission denied\n",
+      );
       expect(result.stdout + result.stderr).not.toContain(
         "private server detail",
       );
@@ -243,7 +248,7 @@ describe("attachment commands", () => {
             },
           },
           failed: "inline",
-          message: "Failed to update task html_notes",
+          message: "Asana permission denied",
         },
         meta: { partial: true },
       });
@@ -254,7 +259,9 @@ describe("attachment commands", () => {
       expect(human.exitCode).toBe(1);
       expect(human.stdout).toContain("7");
       expect(human.stdout.trimStart().startsWith("{")).toBe(false);
-      expect(human.stderr).toContain("inline");
+      expect(human.stderr).toBe(
+        "partial write: inline: Asana permission denied\n",
+      );
       expect(htmlWritten).toBe(
         '<body><img data-asana-gid="7"><p>Existing</p></body>',
       );

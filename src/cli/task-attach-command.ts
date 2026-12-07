@@ -68,7 +68,7 @@ const runTaskAttach = async (
     return partialWrite(
       { upload: attached.error.uploaded },
       "inline",
-      "Failed to update task html_notes",
+      asanaFailure(attached.error.failed).error.message,
       invocation.json,
     );
   }
