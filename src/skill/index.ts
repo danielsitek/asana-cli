@@ -66,6 +66,10 @@ export type SkillContext = Readonly<{
   home: string;
 }>;
 
+type PartialSkillWrite =
+  | { failed: "update_skill"; completed: { updated: readonly SkillMutation[] } }
+  | { failed: "remove_directory"; completed: { uninstalled: SkillMutation } };
+
 export type SkillError = Readonly<{
   kind:
     | "unknown_agent"
@@ -75,7 +79,7 @@ export type SkillError = Readonly<{
     | "newer"
     | "filesystem";
   message: string;
-  partial?: { completed: Record<string, unknown>; failed: string };
+  partial?: PartialSkillWrite;
 }>;
 
 type InstallationState =
@@ -391,7 +395,7 @@ export const updateAllSkills = async (
   const updated: SkillMutation[] = [];
   const skipped: SkillUpdateAllResult["skipped"][number][] = [];
   for (const [path, agents] of targets) {
-    const partial = updated.length
+    const partial: PartialSkillWrite | undefined = updated.length
       ? { completed: { updated: [...updated] }, failed: "update_skill" }
       : undefined;
     if (partial) context.onWriteProgress?.(partial.completed, partial.failed);
@@ -452,7 +456,7 @@ export const uninstallSkill = async (
         return err(filesystemError("uninstall", path));
       }
       if (linked) return ok(undefined);
-      const partial = {
+      const partial: PartialSkillWrite = {
         completed: { uninstalled: mutation },
         failed: "remove_directory",
       };
