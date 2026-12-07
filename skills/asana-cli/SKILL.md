@@ -54,7 +54,7 @@ Consult `asana-cli <group> <command> --help` for flags or `asana-cli capabilitie
 
 - For My Tasks sections and custom fields, verify the final assignee is the authenticated user. For a project custom field, verify the task belongs to the project and read its field settings. Use `custom_field.gid` for the field and an enabled option for an enum value. Aliases apply only to My Tasks.
 - To download a task attachment, use its GID with `attachments download`. Overwriting an existing file requires `--force`.
-- If an inline upload partially succeeds, inspect `completed.upload` before retrying. Repeating the upload creates another attachment.
+- If an inline upload partially succeeds, inspect `data.completed.upload.gid` before retrying. Repeating the upload creates another attachment.
 
 ## Personal default assignee (`tasks create` only)
 
@@ -64,9 +64,11 @@ Consult `asana-cli <group> <command> --help` for flags or `asana-cli capabilitie
 
 With `--json`, successful reads and writes print a single compact, minified `{"data":...,"meta":...}` line to stdout. Diagnostics never go to stdout on success.
 
-A command group without a subcommand prints help to stdout and exits 0. Without `--json`, errors print an `error: …` message to stderr. Syntax errors and `invalid_usage` errors also print command help and exit 2. With `--json`, errors print one compact JSON line to stderr and leave stdout empty. Read `error.code`, `error.message`, and `error.retryable`. Use `usage` and `allowed_values` to correct invalid input. Read `hints`, `details.status`, and `details.message` when present. `capabilities --json` lists `error_codes` for each command and maps codes to exit status and retryability in `data.errors`.
+A command group without a subcommand prints help to stdout and exits 0. Without `--json`, errors print an `error: …` message to stderr. Syntax errors and `invalid_usage` errors also print command help and exit 2. With `--json`, errors on exits 2–6 print one compact JSON line to stderr and leave stdout empty. Read `error.code`, `error.message`, and `error.retryable`. Use `usage` and `allowed_values` to correct invalid input. Read `hints`, `details.status`, and `details.message` when present. `capabilities --json` lists `error_codes` for each command and maps codes to exit status and retryability in `data.errors`.
 
-Exit 1 reports a partial write on **stdout**. Inspect the completed and failed steps before retrying.
+On exit 1, read the partial result from stdout and the short diagnostic from stderr. With `--json`, check `meta.partial`, keep the confirmed results in `data.completed`, and inspect the stage named by `data.failed` and the explanation in `data.message`.
+
+On Ctrl-C (SIGINT, exit 130), read any partial result from stdout. Verify the interrupted stage before retrying. An in-flight write may have taken effect even when stdout is empty.
 
 Before rerunning a failed write, verify its effect in Asana. An `outcome_unknown` error means Asana may have applied the write. Its JSON error includes `retryable: false` and verification guidance in `hints` and `hint`. Retry only after confirming the write did not apply.
 
@@ -79,6 +81,7 @@ Before rerunning a failed write, verify its effect in Asana. An `outcome_unknown
 | 4    | `api`, `not_found`, `network`, `timeout`, `invalid_response`, or `outcome_unknown`        |
 | 5    | `rate_limit` or `upstream_unavailable` are retryable. For `scan_limit`, increase `--max`. |
 | 6    | `internal_error`                                                                          |
+| 130  | Interrupted by SIGINT                                                                     |
 
 For `tasks create`, `tasks update`, and `tasks attach`, use `--dry-run --json`
 to resolve targets with read requests and inspect the planned change. Check
