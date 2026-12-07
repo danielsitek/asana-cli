@@ -388,7 +388,12 @@ describe("bundled skill mutations", () => {
   test.skipIf(process.getuid?.() === 0)(
     "reports the removed file when directory cleanup fails",
     async () => {
-      const context = await createContext();
+      const checkpoints: unknown[] = [];
+      const context = {
+        ...(await createContext()),
+        onWriteProgress: (...checkpoint: unknown[]) =>
+          checkpoints.push(checkpoint),
+      };
       const path = localUniversalPath(context);
       await installSkill(context, "universal", "local");
       const parent = dirname(dirname(path));
@@ -400,16 +405,32 @@ describe("bundled skill mutations", () => {
           ok: false,
           error: {
             kind: "filesystem",
-            completed: [
-              {
+            partial: {
+              completed: {
+                uninstalled: {
+                  agent: "universal",
+                  scope: "local",
+                  path,
+                  action: "uninstalled",
+                },
+              },
+              failed: "remove_directory",
+            },
+          },
+        });
+        expect(checkpoints).toEqual([
+          [
+            {
+              uninstalled: {
                 agent: "universal",
                 scope: "local",
                 path,
                 action: "uninstalled",
               },
-            ],
-          },
-        });
+            },
+            "remove_directory",
+          ],
+        ]);
         expect(await Bun.file(path).exists()).toBe(false);
       } finally {
         await chmod(parent, 0o755);

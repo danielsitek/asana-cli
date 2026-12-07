@@ -46,7 +46,7 @@ const appendUpdateNotice = async (
   }
 
   try {
-    const notice = await dependencies.checkForUpdate();
+    const notice = await dependencies.checkForUpdate(execution);
     return notice
       ? { ...execution, stderr: execution.stderr + renderUpdateNotice(notice) }
       : execution;
@@ -70,11 +70,21 @@ const registerCommands = (
   };
   registerWhoamiCommand(authenticatedRegistration, version);
 
+  const localContext = (json: boolean) => {
+    const { configuration, onWriteProgress } = dependencies;
+    if (!configuration || !onWriteProgress) return configuration;
+    return {
+      ...configuration,
+      onWriteProgress: (completed: Record<string, unknown>, pending: string) =>
+        onWriteProgress(completed, pending, json),
+    };
+  };
+
   registerConfigCommands({
     ...authenticatedRegistration,
     beginCommand: () => {
       const { json } = beginCommand();
-      const context = dependencies.configuration;
+      const context = localContext(json);
       if (!context) {
         complete(usageError("Configuration context is unavailable"));
         return undefined;
@@ -87,7 +97,7 @@ const registerCommands = (
     ...registration,
     beginCommand: () => {
       const { json } = beginCommand();
-      const context = dependencies.configuration;
+      const context = localContext(json);
       if (!context) {
         complete(
           commandError("internal_error", "Skill context is unavailable"),

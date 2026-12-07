@@ -248,6 +248,11 @@ export type TaskCreationResult = Readonly<{
 
 export type TaskCreationDependencies = TaskMaterializationDependencies &
   Readonly<{
+    onStageStart?: (
+      task: Task,
+      stages: readonly TaskCreationStage[],
+      pending: TaskCreationStageName,
+    ) => void;
     creator: TaskCreationGateway;
     writer?: TaskMutationGateway;
   }>;

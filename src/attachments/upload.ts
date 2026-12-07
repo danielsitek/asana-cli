@@ -200,6 +200,7 @@ export const executeAttachmentUpload = async (
   prepared: PreparedUpload,
   reader: TaskGateway | undefined,
   writer: AttachmentWriteGateway,
+  onInlineStart?: (uploaded: UploadedAttachment) => void,
 ): Promise<Result<UploadedAttachment, AttachmentUploadError>> => {
   const notes = await readInlineNotes(token, prepared, reader);
   if (!notes.ok) return notes;
@@ -210,6 +211,7 @@ export const executeAttachmentUpload = async (
   );
   if (!uploaded.ok) return uploaded;
   if (!prepared.inline || notes.value === undefined) return uploaded;
+  onInlineStart?.(uploaded.value);
   const updated = insertInlineImage(
     notes.value,
     uploaded.value.gid,

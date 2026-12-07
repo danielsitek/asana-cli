@@ -1,3 +1,4 @@
+import { partialWrite } from "./partial-write.ts";
 import { SKILL_AGENTS } from "../skill/index.ts";
 import { commandError } from "./errors.ts";
 import type { Command } from "commander";
@@ -41,17 +42,13 @@ export const renderSkillError = (
       : error.kind === "filesystem"
         ? "internal_error"
         : "invalid_state";
-  if (error.completed?.length) {
-    return {
-      stdout: json
-        ? renderJson({
-            completed: error.completed,
-            failed: { code, message: error.message },
-          })
-        : error.completed.map(mutationLine).join(""),
-      stderr: json ? "" : `error: ${error.message}\n`,
-      exitCode: 1,
-    };
+  if (error.partial) {
+    return partialWrite(
+      error.partial.completed,
+      error.partial.failed,
+      error.message,
+      json,
+    );
   }
   return commandError(
     code,

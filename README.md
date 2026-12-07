@@ -399,7 +399,7 @@ of the story stream and has no continuation.
 - Attachments on comments are not included.
 - `tasks attach <id> --file=<path> [--name=<name>]` uploads a readable file up to 100 MB. `--json` returns `gid`, `name`, `size`, and `content_type`.
 - Add `--inline` to append an image to the existing rich text description, or `--inline=prepend` to place it first. Inline accepts image MIME types only. The CLI reads the current `html_notes` and uploads before writing the updated description.
-- If upload succeeds but the description write fails, exit 1 prints the uploaded attachment GID under `completed.upload` and the failed stage under `failed`. Check that GID before retrying to avoid duplicate uploads.
+- If upload succeeds but the description write fails, use `data.completed.upload.gid` from the partial JSON result to find the attachment. Check the task description before retrying. Repeating the upload creates a duplicate.
 
 ### `projects list`
 
@@ -457,7 +457,7 @@ asana-cli tasks update 1219742046666668 \
 - On success, `--json` prints one compact, minified line: `{"data":...,"meta":...}`.
 - A command group without a subcommand prints that group's help to stdout and exits 0.
 - Without `--json`, errors print a human-readable `error: …` message to stderr. Syntax errors and `invalid_usage` errors also print the relevant command help and exit 2.
-- With `--json`, errors print one compact `{"error":{"code":"...","message":"..."}}` line to stderr and leave stdout empty.
+- With `--json`, errors on exits 2–6 print one compact `{"error":{"code":"...","message":"..."}}` line to stderr and leave stdout empty.
 - Partial writes (exit 1) report their results on **stdout** in both modes. See [Safety and mutation contract](#safety-and-mutation-contract).
 
 ## Machine-readable capabilities
@@ -499,7 +499,7 @@ Each command has a `markers` object. The following keys appear where applicable.
 
 ## Errors and exit codes
 
-With `--json`, an error writes one compact JSON object to stderr and leaves
+With `--json`, an error on exits 2–6 writes one compact JSON object to stderr and leaves
 stdout empty. Every envelope includes `error.code`, `error.message`, and
 `error.retryable`. A command that rejects a field selection may return this
 error:
@@ -619,13 +619,36 @@ credentials, or the Asana API.
 - An ambiguous `tasks update --append-notes` write also returns
   `outcome_unknown`. Read the current description before retrying to avoid
   appending the same text twice.
-- Multi-step writes (such as `tasks create` with My Tasks placement) validate
-  every input before the first write, then report every completed and failed
-  stage; a failure after the first write returns a partial result (exit 1) on
-  stdout, not through the stderr error envelope.
-- JSON data goes to stdout; diagnostics and errors (other than the exit-1
-  partial result above) go to stderr.
+- Staged task creation validates all requested inputs before the first write.
 - The application implements no telemetry or analytics.
+
+### Partial writes and cancellation
+
+If a later stage fails after a confirmed write, the CLI exits 1 and prints a
+short diagnostic to stderr. Human-readable stdout lists the completed work
+and the failed stage. With `--json`, stdout contains one compact envelope.
+For example, if task creation succeeds and the assignee update fails:
+
+```json
+{
+  "data": {
+    "completed": { "task": { "gid": "123" }, "stages": ["create"] },
+    "failed": "assignee",
+    "message": "Asana API request failed"
+  },
+  "meta": { "partial": true }
+}
+```
+
+`data.completed` holds confirmed results, such as a created task, uploaded
+attachment, or changed file. `data.failed` names the stage to inspect and
+`data.message` explains why the command stopped.
+
+Ctrl-C (SIGINT) exits 130. During a multi-stage write, the CLI flushes
+confirmed results using the same format. On interruption, `data.failed` names
+the stage whose outcome still needs verification. A request already sent to
+Asana or a filesystem operation in progress may still take effect, even if
+stdout is empty. Check the task, attachment, or local files before retrying.
 
 ## Contributing
 
