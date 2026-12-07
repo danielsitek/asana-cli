@@ -1315,7 +1315,10 @@ describe("execute", () => {
       expect(command.error_codes).toEqual(
         [...new Set(command.error_codes)].sort(),
       );
-      expect(command.exit_codes.filter((code) => code > 1)).toEqual(
+      expect(command.exit_categories[130]).toBe("interrupted");
+      expect(
+        command.exit_codes.filter((code) => code > 1 && code !== 130),
+      ).toEqual(
         [
           ...new Set(
             command.error_codes.map(
@@ -1345,7 +1348,7 @@ describe("execute", () => {
       envelope.data.commands.map((command) => [command.path, command]),
     );
     expect(byPath.get("asana-cli skill list")).toMatchObject({
-      exit_codes: [0, 2, 6],
+      exit_codes: [0, 2, 6, 130],
       exit_categories: {
         0: "success",
         2: "usage_or_configuration",
@@ -1462,7 +1465,7 @@ describe("execute", () => {
       },
       operation: "local",
       requirements: { authentication: "never", configuration: "never" },
-      exit_codes: [0, 2, 6],
+      exit_codes: [0, 2, 6, 130],
     });
     expect(byPath.get("asana-cli tasks get")).toMatchObject({
       arguments: [
@@ -1486,7 +1489,7 @@ describe("execute", () => {
         authentication: "required",
         configuration: "required",
       },
-      exit_codes: [0, 1, 2, 3, 4, 5, 6],
+      exit_codes: [0, 1, 2, 3, 4, 5, 6, 130],
     });
     expect(byPath.get("asana-cli tasks create")).toMatchObject({
       operation: "write",

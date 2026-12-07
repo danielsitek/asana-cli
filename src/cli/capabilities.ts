@@ -14,6 +14,7 @@ const EXIT_CATEGORIES = {
   4: "api_or_network",
   5: "transient_or_scan_limit",
   6: "internal_error",
+  130: "interrupted",
 } as const;
 
 const PARTIAL_RESULT = { exit_code: 1, output: "stdout" } as const;
@@ -238,6 +239,7 @@ const toCommandCapability = (command: Command): CommandCapability => {
   ].sort(compareText);
   const exitCodes = new Set<ExitCode>([
     0,
+    130,
     ...errors.map((code) => ERROR_CONTRACT[code].exit_code),
   ]);
   if (metadata.partial) exitCodes.add(PARTIAL_RESULT.exit_code);
