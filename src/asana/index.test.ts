@@ -396,12 +396,14 @@ describe("CLI network deadlines", () => {
     );
     expect(methods).toEqual(["POST", "PUT"]);
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).meta.stages).toMatchObject([
-      { stage: "create", status: "completed" },
-      { stage: "assignee", status: "failed", error: { kind: "timeout" } },
-      { stage: "my_section", status: "not_run" },
-      { stage: "custom_fields", status: "not_run" },
-    ]);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      data: {
+        completed: { task: { gid: "123" }, stages: ["create"] },
+        failed: "assignee",
+        message: "Command network deadline exceeded",
+      },
+      meta: { partial: true },
+    });
   });
 
   test("advises checking the result of a timed-out POST", async () => {

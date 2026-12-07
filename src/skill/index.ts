@@ -1,3 +1,4 @@
+import type { WriteProgressObserver } from "../shared/write-progress.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
   link,
@@ -60,6 +61,7 @@ export type SkillAgent = (typeof SKILL_AGENTS)[number]["name"];
 export type SkillScope = "global" | "local";
 
 export type SkillContext = Readonly<{
+  onWriteProgress?: WriteProgressObserver;
   cwd: string;
   home: string;
 }>;
@@ -73,7 +75,7 @@ export type SkillError = Readonly<{
     | "newer"
     | "filesystem";
   message: string;
-  completed?: readonly SkillMutation[];
+  partial?: { completed: Record<string, unknown>; failed: string };
 }>;
 
 type InstallationState =
@@ -253,10 +255,12 @@ const replaceFile = async (
   if (!resolved.ok) return resolved;
   const destination = join(resolved.value.directory, "SKILL.md");
   const temporaryPath = `${destination}.tmp-${randomUUID()}`;
+  let renamed = false;
   try {
     await writeFile(temporaryPath, installationContents, { flag: "wx" });
     if (overwrite) {
       await rename(temporaryPath, destination);
+      renamed = true;
     } else {
       await link(temporaryPath, destination);
     }
@@ -271,7 +275,8 @@ const replaceFile = async (
     }
     return err(filesystemError("write", path));
   } finally {
-    await rm(temporaryPath, { force: true }).catch(() => undefined);
+    if (!renamed)
+      await rm(temporaryPath, { force: true }).catch(() => undefined);
   }
 };
 
@@ -386,11 +391,13 @@ export const updateAllSkills = async (
   const updated: SkillMutation[] = [];
   const skipped: SkillUpdateAllResult["skipped"][number][] = [];
   for (const [path, agents] of targets) {
+    const partial = updated.length
+      ? { completed: { updated: [...updated] }, failed: "update_skill" }
+      : undefined;
+    if (partial) context.onWriteProgress?.(partial.completed, partial.failed);
     const installed = await inspectInstallation(root, path, force);
     if (!installed.ok) {
-      return updated.length
-        ? err({ ...installed.error, completed: updated })
-        : installed;
+      return partial ? err({ ...installed.error, partial }) : installed;
     }
     const state = installed.value;
     if (
@@ -409,9 +416,7 @@ export const updateAllSkills = async (
     }
     const written = await replaceFile(root, path, force, true);
     if (!written.ok) {
-      return updated.length
-        ? err({ ...written.error, completed: updated })
-        : written;
+      return partial ? err({ ...written.error, partial }) : written;
     }
     for (const agent of agents) {
       updated.push({ agent, scope, path, action: "updated" });
@@ -447,6 +452,11 @@ export const uninstallSkill = async (
         return err(filesystemError("uninstall", path));
       }
       if (linked) return ok(undefined);
+      const partial = {
+        completed: { uninstalled: mutation },
+        failed: "remove_directory",
+      };
+      context.onWriteProgress?.(partial.completed, partial.failed);
       try {
         await rmdir(directory);
         return ok(undefined);
@@ -455,7 +465,7 @@ export const uninstallSkill = async (
           ? ok(undefined)
           : err({
               ...filesystemError("remove the empty directory for", path),
-              completed: [mutation],
+              partial,
             });
       }
     },

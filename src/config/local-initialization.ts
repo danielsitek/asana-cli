@@ -108,8 +108,8 @@ export type LocalConfigInitResult = Readonly<{
 export type StageFailureError = Readonly<{
   kind: "stage_failure";
   message: string;
-  completed: readonly string[];
-  failed: readonly string[];
+  completed: { gitignore: string };
+  failed: "local_config";
 }>;
 
 type LocalConfigInitError = ConfigError | DiscoveryError | StageFailureError;
@@ -117,6 +117,7 @@ type LocalConfigInitError = ConfigError | DiscoveryError | StageFailureError;
 type ConfigFileOperations = NonNullable<ConfigContext["fileOperations"]>;
 
 type LocalConfigFileOperations = Readonly<{
+  onWriteProgress: ConfigContext["onWriteProgress"];
   renameFile: NonNullable<ConfigFileOperations["rename"]>;
   stageFile: NonNullable<ConfigFileOperations["stageWrite"]>;
 }>;
@@ -134,6 +135,7 @@ const resolveLocalConfigFileOperations = (
   context: ConfigContext,
   services: LocalConfigServices,
 ): LocalConfigFileOperations => ({
+  onWriteProgress: context.onWriteProgress,
   renameFile: context.fileOperations?.rename ?? rename,
   stageFile: context.fileOperations?.stageWrite ?? services.stageWrite,
 });
@@ -350,7 +352,7 @@ const commitLocalConfigFiles = async (
   localConfigPath: string,
   temporaryLocalConfigPath: string,
   stagedGitignore: StagedGitignore | undefined,
-  renameFile: LocalConfigFileOperations["renameFile"],
+  { renameFile, onWriteProgress }: LocalConfigFileOperations,
   cleanupTempFiles: LocalConfigServices["cleanupTempFiles"],
 ): Promise<Result<void, ConfigError | StageFailureError>> => {
   const temporaryPaths = [
@@ -369,6 +371,7 @@ const commitLocalConfigFiles = async (
         message: `${stagedGitignore.path}: could not be renamed`,
       });
     }
+    onWriteProgress?.({ gitignore: stagedGitignore.path }, "local_config");
   }
 
   try {
@@ -381,8 +384,8 @@ const commitLocalConfigFiles = async (
       ? err({
           kind: "stage_failure",
           message: `${localConfigPath}: could not be renamed after writing ${stagedGitignore.path}`,
-          completed: ["gitignore"],
-          failed: ["local_config"],
+          completed: { gitignore: stagedGitignore.path },
+          failed: "local_config",
         })
       : err({
           kind: "configuration",
@@ -421,7 +424,7 @@ const writeLocalConfigFiles = async (
     localConfig.path,
     stagedLocalConfig.value,
     stagedGitignore,
-    environment.fileOperations.renameFile,
+    environment.fileOperations,
     environment.services.cleanupTempFiles,
   );
 };

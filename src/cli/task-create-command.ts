@@ -1,6 +1,9 @@
+import { partialWrite } from "./partial-write.ts";
 import { ASANA_ERROR_CODES } from "./errors.ts";
 import { resolveConfig } from "../config/index.ts";
 import {
+  type Task,
+  type TaskCreationStage,
   executeTaskCreation,
   prepareTaskCreateWithConfig,
 } from "../tasks/index.ts";
@@ -56,6 +59,16 @@ const taskCreationDependencies = (
   };
 };
 
+const completedCreation = (
+  task: Task,
+  stages: readonly TaskCreationStage[],
+) => ({
+  task,
+  stages: stages
+    .filter((stage) => stage.status === "completed")
+    .map((stage) => stage.stage),
+});
+
 const runTaskCreate = async (
   context: TaskCommandContext,
   options: TaskMutationCliOptions &
@@ -98,16 +111,32 @@ const runTaskCreate = async (
   const created = await executeTaskCreation(token.value, prepared.value, {
     ...dependencies,
     creator,
+    onStageStart: (task, stages, pending) =>
+      context.dependencies.onWriteProgress?.(
+        completedCreation(task, stages),
+        pending,
+        invocation.json,
+      ),
   });
   if (!created.ok) {
     return renderTaskWorkflowFailure(created.error, context.usageError);
   }
+  const { task, stages } = created.value;
+  const failed = stages.find((stage) => stage.status === "failed");
+  if (failed) {
+    return partialWrite(
+      completedCreation(task, stages),
+      failed.stage,
+      failed.error?.message ?? "Task update failed",
+      invocation.json,
+    );
+  }
   return {
     stdout: invocation.json
-      ? renderJson(created.value.task, { stages: created.value.stages })
-      : renderTaskCreation(created.value.task, created.value.stages),
+      ? renderJson(task, { stages })
+      : renderTaskCreation(task, stages),
     stderr: "",
-    exitCode: created.value.complete ? 0 : 1,
+    exitCode: 0,
   };
 };
 

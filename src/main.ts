@@ -1,9 +1,11 @@
+import { writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { AsanaHttpClient } from "./asana/index.ts";
 import { AsanaAttachmentWriter } from "./asana/attachment-writes.ts";
-import { execute } from "./cli/index.ts";
+import { partialWrite } from "./cli/partial-write.ts";
+import { execute, type Execution } from "./cli/index.ts";
 import { checkForUpdate } from "./update/index.ts";
 
 import { checkoutVersion } from "./version.ts";
@@ -17,7 +19,27 @@ const attachmentWriter = new AsanaAttachmentWriter();
 const updateChecksEnabled =
   process.stderr.isTTY === true &&
   process.env.ASANA_CLI_DISABLE_UPDATE_CHECK !== "1";
+let interruptResult: (() => Execution) | undefined;
+const onInterrupt = () => {
+  const result = interruptResult?.();
+  if (result) {
+    writeFileSync(1, result.stdout);
+    writeFileSync(2, result.stderr);
+  }
+  process.exit(130);
+};
+process.once("SIGINT", onInterrupt);
+
 const result = await execute(Bun.argv.slice(2), {
+  onWriteProgress: (completed, pending, json) => {
+    interruptResult = () =>
+      partialWrite(
+        completed,
+        pending,
+        "Interrupted. Verify this stage before retrying.",
+        json,
+      );
+  },
   environment: process.env,
   stdoutIsTTY: process.stdout.isTTY === true,
   identity: client,
@@ -48,18 +70,21 @@ const result = await execute(Bun.argv.slice(2), {
   version,
   ...(updateChecksEnabled
     ? {
-        checkForUpdate: () =>
-          checkForUpdate({
+        checkForUpdate: (completed: Execution) => {
+          interruptResult = () => completed;
+          return checkForUpdate({
             currentVersion: version,
             cacheDirectory: join(
               process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"),
               "asana-cli",
             ),
-          }),
+          });
+        },
       }
     : {}),
 });
 
+process.removeListener("SIGINT", onInterrupt);
 process.stdout.write(result.stdout);
 process.stderr.write(result.stderr);
 process.exitCode = result.exitCode;

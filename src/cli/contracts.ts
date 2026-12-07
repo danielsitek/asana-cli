@@ -1,3 +1,4 @@
+import type { WriteProgress } from "./partial-write.ts";
 import type { Command } from "commander";
 
 import type {
@@ -52,6 +53,7 @@ export type CommandRegistration = Readonly<{
 export type ExecuteDependencies = Readonly<{
   environment: Readonly<Record<string, string | undefined>>;
   stdoutIsTTY?: boolean;
+  onWriteProgress?: WriteProgress;
   identity: IdentityGateway;
   taskReader?: TaskGateway;
   taskTargetReader?: TaskTargetReader;
@@ -77,5 +79,5 @@ export type ExecuteDependencies = Readonly<{
   myTaskSectionsDiscovery?: MyTaskSectionsDiscoveryGateway;
   configuration?: ConfigContext;
   version?: string;
-  checkForUpdate?: () => Promise<UpdateNotice | undefined>;
+  checkForUpdate?: (completed: Execution) => Promise<UpdateNotice | undefined>;
 }>;

@@ -15,6 +15,7 @@ import type { ExecuteDependencies, CommandResult } from "./contracts.ts";
 
 export type TaskCommandDependencies = Pick<
   ExecuteDependencies,
+  | "onWriteProgress"
   | "identity"
   | "taskReader"
   | "taskTargetReader"

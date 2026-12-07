@@ -1,3 +1,4 @@
+import { partialWrite } from "./partial-write.ts";
 import { ASANA_ERROR_CODES, asanaFailure, commandError } from "./errors.ts";
 import type { Command } from "commander";
 
@@ -10,7 +11,6 @@ import {
   type ConfigContext,
   type ConfigLayer,
   type LocalConfigInitResult,
-  type StageFailureError,
 } from "../config/index.ts";
 import {
   renderConfig,
@@ -46,31 +46,6 @@ type ConfigInitOptions = Readonly<{
   writeGitignore?: boolean;
 }>;
 
-const renderStageFailure = (
-  error: StageFailureError,
-  json: boolean,
-): CommandResult => {
-  if (json) {
-    return {
-      stdout: renderJson({
-        completed: error.completed,
-        failed: error.failed,
-        message: error.message,
-      }),
-      stderr: "",
-      exitCode: 1,
-    };
-  }
-
-  const completedList = [...error.completed].sort().join(", ");
-  const failedList = [...error.failed].sort().join(", ");
-  return {
-    stdout: `Stage failure: ${error.message}\nCompleted: ${completedList || "none"}\nFailed: ${failedList || "none"}\n`,
-    stderr: "",
-    exitCode: 1,
-  };
-};
-
 const requireConfig = async (
   context: ConfigContext,
   dependencies: ConfigCommandDependencies,
@@ -100,7 +75,8 @@ const requireConfig = async (
     return { ok: false, error: renderConfigFailure(initialized.error) };
   }
   if (initialized.error.kind === "stage_failure") {
-    return { ok: false, error: renderStageFailure(initialized.error, json) };
+    const { completed, failed, message } = initialized.error;
+    return { ok: false, error: partialWrite(completed, failed, message, json) };
   }
   return {
     ok: false,

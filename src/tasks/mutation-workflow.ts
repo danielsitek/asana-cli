@@ -293,15 +293,16 @@ const publicTaskError = (
 
 const applyCreationStages = async (
   token: string,
-  taskId: string,
-  initialTask: Task,
+  initialTask: Task & Readonly<{ gid: string }>,
+  createStage: TaskCreationStage,
   requestedStages: readonly RequestedCreationStage[],
   writer: TaskMutationGateway,
   fields: readonly string[] | undefined,
+  onStageStart: TaskCreationDependencies["onStageStart"],
 ): Promise<TaskCreationResult> => {
-  let task = initialTask;
+  let task: Task = initialTask;
   let stopped = false;
-  const stages: TaskCreationStage[] = [];
+  const stages: TaskCreationStage[] = [createStage];
   for (const [stage, applied] of requestedStages) {
     if (applied === undefined) {
       stages.push({ stage, status: "not_run", reason: "not_requested" });
@@ -315,7 +316,13 @@ const applyCreationStages = async (
       });
       continue;
     }
-    const updated = await writer.updateTask(token, taskId, applied, fields);
+    onStageStart?.({ ...task, gid: initialTask.gid }, [...stages], stage);
+    const updated = await writer.updateTask(
+      token,
+      initialTask.gid,
+      applied,
+      fields,
+    );
     if (!updated.ok) {
       stages.push({
         stage,
@@ -329,7 +336,11 @@ const applyCreationStages = async (
     task = updated.value;
     stages.push({ stage, status: "completed", applied });
   }
-  return { task, stages, complete: !stopped };
+  return {
+    task: stopped ? { ...task, gid: initialTask.gid } : task,
+    stages,
+    complete: !stopped,
+  };
 };
 
 const planTaskCreation = async (
@@ -419,13 +430,14 @@ export const executeTaskCreation = async (
   }
   const applied = await applyCreationStages(
     token,
-    created.value.gid,
     created.value,
+    createStage,
     requestedStages,
     dependencies.writer,
     prepared.fields,
+    dependencies.onStageStart,
   );
-  return ok({ ...applied, stages: [createStage, ...applied.stages] });
+  return ok(applied);
 };
 
 type TaskUpdatePlacement =

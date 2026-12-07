@@ -1,3 +1,4 @@
+import type { WriteProgressObserver } from "../shared/write-progress.ts";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, parse, resolve } from "node:path";
@@ -49,6 +50,7 @@ export type ConfigLayer = "global" | "shared" | "local";
 export type ConfigSourceLayer = "built-in" | ConfigLayer;
 
 export type ConfigContext = Readonly<{
+  onWriteProgress?: WriteProgressObserver;
   cwd: string;
   home: string;
   environment: Readonly<Record<string, string | undefined>>;
