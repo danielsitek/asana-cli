@@ -1344,7 +1344,10 @@ describe("task creation workflow", () => {
       expect(result.value.stages.slice(1).map((stage) => stage.status)).toEqual(
         [...statuses],
       );
-      expect(result.value.stages[failureIndex + 1]?.error).toEqual({
+      const failed = result.value.stages[failureIndex + 1];
+      if (!failed || !("error" in failed))
+        throw new Error("Missing failed stage");
+      expect(failed.error).toEqual({
         kind: "api",
         message: "Asana API request failed",
       });

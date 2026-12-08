@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   ASANA_FAILURE_MESSAGES,
   type IdentityError,
+  writeFailureOutcome,
 } from "../identity/index.ts";
 import { networkDeadlineSignal } from "../shared/network-deadline.ts";
 import { err, ok, type Result } from "../shared/result.ts";
@@ -38,6 +39,7 @@ export type HttpTransportOptions = Readonly<{
 type RetryOutcome = Readonly<{
   kind: "retry";
   retryAfter: string | null;
+  ambiguousWrite: boolean;
 }>;
 
 type AttemptOutcome<T> =
@@ -229,6 +231,7 @@ const failedResponseOutcome = async (
     return {
       kind: "retry",
       retryAfter: response.headers.get("Retry-After"),
+      ambiguousWrite: options.method !== "GET" && response.status >= 500,
     };
   }
   const asanaMessage = await readAsanaMessage(response, token);
@@ -253,7 +256,11 @@ const networkFailureOutcome = (
 ): AttemptOutcome<never> => {
   return "outcomeUnknownHint" in options
     ? { kind: "complete", result: err(unknownWriteOutcome(options)) }
-    : { kind: "retry", retryAfter: null };
+    : {
+        kind: "retry",
+        retryAfter: null,
+        ambiguousWrite: options.method !== "GET",
+      };
 };
 
 const parseResponse = async <T>(
@@ -315,8 +322,18 @@ export class AsanaHttpTransport {
   ): Promise<Result<T, RequestError>> {
     const url = requestUrl(this.#baseUrl, path, options.searchParams);
     const deadline = networkDeadlineSignal();
+    let ambiguousWrite = false;
+    const deadlineBeforeRequest = (attempt: number): IdentityError => {
+      const error = deadlineError();
+      if (options.method === "GET") return error;
+      const writeOutcome = attempt === 0 ? "not_run" : "failed";
+      return {
+        ...error,
+        writeOutcome: ambiguousWrite ? "unknown" : writeOutcome,
+      };
+    };
     for (let attempt = 0; attempt <= this.#maxRetries; attempt += 1) {
-      if (deadline?.aborted) return err(deadlineError());
+      if (deadline?.aborted) return err(deadlineBeforeRequest(attempt));
       const outcome = await this.executeAttempt(
         token,
         url,
@@ -325,7 +342,15 @@ export class AsanaHttpTransport {
         attempt === this.#maxRetries,
         deadline,
       );
-      if (outcome.kind === "complete") return outcome.result;
+      if (outcome.kind === "complete") {
+        const { result } = outcome;
+        return ambiguousWrite &&
+          !result.ok &&
+          writeFailureOutcome(result.error) !== "unknown"
+          ? err({ ...result.error, writeOutcome: "unknown" })
+          : result;
+      }
+      ambiguousWrite ||= outcome.ambiguousWrite;
       if (attempt === this.#maxRetries) return err(networkError());
       try {
         await this.#sleep(
@@ -333,7 +358,7 @@ export class AsanaHttpTransport {
           deadline,
         );
       } catch (error) {
-        if (deadline?.aborted) return err(deadlineError());
+        if (deadline?.aborted) return err(deadlineBeforeRequest(attempt + 1));
         throw error;
       }
     }

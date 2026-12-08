@@ -1,4 +1,7 @@
-import { ASANA_FAILURE_MESSAGES } from "../identity/index.ts";
+import {
+  ASANA_FAILURE_MESSAGES,
+  writeFailureOutcome,
+} from "../identity/index.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import { appendTaskNotesText, readTaskHtmlNotes } from "./task-html-notes.ts";
 import type {
@@ -279,7 +282,7 @@ const validateCreationWriter = (
 
 const publicTaskError = (
   error: TaskWriteError,
-): NonNullable<TaskCreationStage["error"]> => {
+): Extract<TaskCreationStage, { error: unknown }>["error"] => {
   return {
     kind: error.kind,
     message:
@@ -326,7 +329,7 @@ const applyCreationStages = async (
       { ...task, gid: initialTask.gid },
       [
         ...stages,
-        { stage, status: "unknown", mutation },
+        { stage, status: "interrupted", mutation },
         ...remainingCreationStages(remaining, "stopped_before_stage"),
       ],
       stage,
@@ -344,7 +347,7 @@ const applyCreationStages = async (
           ...stages,
           {
             stage,
-            status: "failed",
+            status: writeFailureOutcome(updated.error),
             mutation,
             error: publicTaskError(updated.error),
           },
@@ -429,7 +432,7 @@ export const executeTaskCreation = async (
   dependencies.onProgress?.(
     undefined,
     [
-      { stage: "create", status: "unknown", mutation: createMutation },
+      { stage: "create", status: "interrupted", mutation: createMutation },
       ...remainingCreationStages(requestedStages, "stopped_before_stage"),
     ],
     "create",

@@ -1,4 +1,4 @@
-import { asanaWriteOutcome, partialWrite } from "./partial-write.ts";
+import { partialWrite } from "./partial-write.ts";
 import { ASANA_ERROR_CODES } from "./errors.ts";
 import { resolveConfig } from "../config/index.ts";
 import {
@@ -128,18 +128,18 @@ const runTaskCreate = async (
     return renderTaskWorkflowFailure(created.error, context.usageError);
   }
   const { task, stages } = created.value;
-  const failed = stages.find((stage) => stage.status === "failed");
-  if (failed?.error) {
+  const stopped = stages.find((stage) => "error" in stage);
+  if (stopped) {
     return partialWrite(
       completedCreation(task, stages),
-      failed.stage,
+      stopped.stage,
       invocation.json,
       {
-        code: failed.error.kind,
-        message: failed.error.message,
-        outcome: asanaWriteOutcome(failed.error.kind, failed.error.status),
-        ...(failed.error.hint
-          ? { hint: failed.error.hint + " " + taskCreationRecovery(task) }
+        code: stopped.error.kind,
+        message: stopped.error.message,
+        outcome: stopped.status,
+        ...(stopped.error.hint
+          ? { hint: stopped.error.hint + " " + taskCreationRecovery(task) }
           : {}),
       },
       { stages, hint: taskCreationRecovery(task) },

@@ -69,13 +69,17 @@ export type SkillContext = Readonly<{
   home: string;
 }>;
 
-type PartialSkillWrite = Readonly<{
-  failed: "update_skill" | "remove_directory";
-  completed:
-    | { updated: readonly SkillMutation[] }
-    | { uninstalled: SkillMutation };
-  recovery: WriteRecovery;
-}>;
+type PartialSkillWrite = Readonly<{ recovery: WriteRecovery }> &
+  (
+    | Readonly<{
+        failed: "update_skill";
+        completed: { updated: readonly SkillMutation[] };
+      }>
+    | Readonly<{
+        failed: "remove_directory";
+        completed: { uninstalled: SkillMutation };
+      }>
+  );
 
 export type SkillError = Readonly<{
   kind:

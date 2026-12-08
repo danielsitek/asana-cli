@@ -232,19 +232,31 @@ export type TaskCreationStageName =
   | "my_section"
   | "custom_fields";
 
-export type TaskCreationStage = Readonly<{
-  stage: TaskCreationStageName;
-  status: "completed" | "failed" | "not_run" | "unknown" | "interrupted";
-  applied?: TaskMutation;
-  mutation?: TaskMutation;
-  error?: Readonly<{
-    kind: TaskWriteError["kind"];
-    message: string;
-    hint?: string;
-    status?: number;
-  }>;
-  reason?: "not_requested" | "stopped_after_failure" | "stopped_before_stage";
+type TaskCreationStageError = Readonly<{
+  kind: TaskWriteError["kind"];
+  message: string;
+  hint?: string;
+  status?: number;
 }>;
+
+export type TaskCreationStage = Readonly<{ stage: TaskCreationStageName }> &
+  (
+    | Readonly<{ status: "completed"; applied: TaskMutation }>
+    | Readonly<{
+        status: "failed" | "unknown" | "not_run";
+        mutation: TaskMutation;
+        error: TaskCreationStageError;
+      }>
+    | Readonly<{ status: "interrupted"; mutation: TaskMutation }>
+    | Readonly<{
+        status: "not_run";
+        reason:
+          | "not_requested"
+          | "stopped_after_failure"
+          | "stopped_before_stage";
+        mutation?: TaskMutation;
+      }>
+  );
 
 export type TaskCreationResult = Readonly<{
   task: Task;

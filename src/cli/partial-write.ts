@@ -1,11 +1,10 @@
 import { renderJson } from "../output/index.ts";
 import type { ErrorCode } from "../shared/errors.ts";
 import type { WriteRecovery } from "../shared/write-progress.ts";
-import type { TaskCreationStage } from "../tasks/index.ts";
+import type { WriteFailureOutcome } from "../identity/index.ts";
 import type { Execution } from "./contracts.ts";
 
-export type Recovery = WriteRecovery &
-  Readonly<{ stages?: readonly TaskCreationStage[] }>;
+export type Recovery = WriteRecovery & Readonly<{ stages?: readonly object[] }>;
 
 export type WriteProgress = (
   completed: Readonly<Record<string, unknown>>,
@@ -17,7 +16,7 @@ export type WriteProgress = (
 type PartialError = Readonly<{
   code: ErrorCode | "interrupted";
   message: string;
-  outcome: "failed" | "unknown" | "not_run";
+  outcome: WriteFailureOutcome;
   hint?: string;
 }>;
 
@@ -30,14 +29,15 @@ export const partialWrite = (
   exitCode = 1,
 ): Execution => {
   const { message } = error;
-  const { hint, target, stages } = recovery;
+  const { target, stages } = recovery;
+  const hint = error.hint ?? recovery.hint;
   return {
     stdout: json
       ? renderJson(
           { completed, failed, message },
           {
             partial: true,
-            error: { hint, ...error, retryable: false },
+            error: { ...error, hint, retryable: false },
             ...(target ? { target } : {}),
             ...(stages ? { stages } : {}),
           },
@@ -48,7 +48,12 @@ export const partialWrite = (
           ),
           `failed: ${failed}\n`,
         ].join("\n"),
-    stderr: `partial write: ${failed}: ${message}\n`,
+    stderr:
+      `partial write: ${failed}: ${message}\n` +
+      (!json && error.outcome === "unknown"
+        ? "The write may have taken effect.\n"
+        : "") +
+      (!json && hint ? `hint: ${hint}\n` : ""),
     exitCode,
   };
 };
@@ -59,11 +64,6 @@ export const checkpointFailure = (
 ): Execution => {
   const [completed, pending, json, recovery] = progress;
   const finalized = pending === "finalize";
-  const stages = recovery?.stages?.map((stage) =>
-    stage.status === "unknown" && interrupted
-      ? { ...stage, status: "interrupted" as const }
-      : stage,
-  );
   return partialWrite(
     completed,
     pending,
@@ -77,17 +77,7 @@ export const checkpointFailure = (
         finalized || recovery?.pendingWrite === false ? "not_run" : "unknown",
       ...(finalized ? { hint: "Use the confirmed results above." } : {}),
     },
-    { ...recovery, ...(stages ? { stages } : {}) },
+    recovery,
     interrupted ? 130 : 1,
   );
 };
-
-export const asanaWriteOutcome = (code: ErrorCode, status?: number) =>
-  code === "outcome_unknown" ||
-  code === "invalid_response" ||
-  code === "network" ||
-  code === "upstream_unavailable" ||
-  code === "timeout" ||
-  (status !== undefined && status >= 500)
-    ? "unknown"
-    : "failed";

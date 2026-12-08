@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { execute } from "../cli/index.ts";
+import { withNetworkDeadline } from "../shared/network-deadline.ts";
 import { AsanaAttachmentWriter } from "./attachment-writes.ts";
 import { AsanaHttpClient } from "./index.ts";
 
@@ -404,12 +405,172 @@ describe("CLI network deadlines", () => {
       },
       meta: {
         partial: true,
+        stages: [
+          { stage: "create", status: "completed" },
+          { stage: "assignee", status: "unknown", error: { kind: "timeout" } },
+          { stage: "my_section", status: "not_run" },
+          { stage: "custom_fields", status: "not_run" },
+        ],
         error: {
           code: "timeout",
           outcome: "unknown",
           retryable: false,
           hint: expect.stringContaining("tasks update 123"),
         },
+      },
+    });
+  });
+
+  test.each([
+    [429, "failed"],
+    [503, "unknown"],
+  ] as const)(
+    "reports a rejected retry according to the outcome of the first PUT (%i)",
+    async (firstStatus, outcome) => {
+      const methods: string[] = [];
+      const client = new AsanaHttpClient({
+        baseUrl: serverFor((request) => {
+          methods.push(request.method);
+          if (request.method === "POST")
+            return Response.json({ data: { gid: "123" } });
+          return new Response(null, {
+            status: methods.length === 2 ? firstStatus : 403,
+          });
+        }),
+        sleep: async () => {},
+      });
+      const result = await execute(
+        [
+          "tasks",
+          "create",
+          "--parent=456",
+          "--name=New",
+          "--assignee=789",
+          "--json",
+        ],
+        {
+          environment: { ASANA_CLI_TOKEN: "token" },
+          identity: client,
+          taskCreator: client,
+          taskWriter: client,
+        },
+      );
+
+      expect(methods).toEqual(["POST", "PUT", "PUT"]);
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        data: { completed: { task: { gid: "123" } }, failed: "assignee" },
+        meta: {
+          error: { code: "permission_denied", outcome, retryable: false },
+          stages: [
+            { stage: "create", status: "completed" },
+            {
+              stage: "assignee",
+              status: outcome,
+              error: { kind: "permission_denied", status: 403 },
+            },
+            { stage: "my_section", status: "not_run" },
+            { stage: "custom_fields", status: "not_run" },
+          ],
+        },
+      });
+    },
+  );
+
+  test("reports a rejected write when the deadline expires in rate-limit backoff", async () => {
+    const methods: string[] = [];
+    const client = new AsanaHttpClient({
+      baseUrl: serverFor((request) => {
+        methods.push(request.method);
+        if (request.method === "POST")
+          return Response.json({ data: { gid: "123" } });
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": "60" },
+        });
+      }),
+    });
+    const result = await execute(
+      [
+        "tasks",
+        "create",
+        "--parent=456",
+        "--name=New",
+        "--assignee=789",
+        "--timeout=0.25",
+        "--json",
+      ],
+      {
+        environment: { ASANA_CLI_TOKEN: "token" },
+        identity: client,
+        taskCreator: client,
+        taskWriter: client,
+      },
+    );
+
+    expect(methods).toEqual(["POST", "PUT"]);
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      data: { completed: { task: { gid: "123" } }, failed: "assignee" },
+      meta: {
+        error: { code: "timeout", outcome: "failed" },
+        stages: [
+          { stage: "create", status: "completed" },
+          { stage: "assignee", status: "failed", error: { kind: "timeout" } },
+          { stage: "my_section", status: "not_run" },
+          { stage: "custom_fields", status: "not_run" },
+        ],
+      },
+    });
+  });
+
+  test("reports a stage as not run when its deadline expires before sending", async () => {
+    const methods: string[] = [];
+    const client = new AsanaHttpClient({
+      baseUrl: serverFor((request) => {
+        methods.push(request.method);
+        return Response.json({ data: { gid: "123" } });
+      }),
+    });
+    const result = await execute(
+      [
+        "tasks",
+        "create",
+        "--parent=456",
+        "--name=New",
+        "--assignee=789",
+        "--json",
+      ],
+      {
+        environment: { ASANA_CLI_TOKEN: "token" },
+        identity: client,
+        taskCreator: client,
+        taskWriter: {
+          updateTask: (...args) =>
+            withNetworkDeadline(AbortSignal.abort(), () =>
+              client.updateTask(...args),
+            ),
+        },
+      },
+    );
+
+    expect(methods).toEqual(["POST"]);
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      data: { completed: { task: { gid: "123" } }, failed: "assignee" },
+      meta: {
+        error: { code: "timeout", outcome: "not_run" },
+        stages: [
+          { stage: "create", status: "completed" },
+          {
+            stage: "assignee",
+            status: "not_run",
+            mutation: { assignee: "789" },
+            error: { kind: "timeout" },
+          },
+          { stage: "my_section", status: "not_run" },
+          { stage: "custom_fields", status: "not_run" },
+        ],
       },
     });
   });

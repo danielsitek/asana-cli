@@ -268,7 +268,8 @@ describe("attachment commands", () => {
       expect(human.stdout).toContain("7");
       expect(human.stdout.trimStart().startsWith("{")).toBe(false);
       expect(human.stderr).toBe(
-        "partial write: inline: Asana permission denied\n",
+        "partial write: inline: Asana permission denied\n" +
+          "hint: Inspect the description with tasks get 42 --fields=html_notes and reuse the uploaded attachment.\n",
       );
       expect(htmlWritten).toBe(
         '<body><img data-asana-gid="7"><p>Existing</p></body>',

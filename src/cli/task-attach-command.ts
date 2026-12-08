@@ -1,4 +1,5 @@
-import { asanaWriteOutcome, partialWrite } from "./partial-write.ts";
+import { partialWrite } from "./partial-write.ts";
+import { writeFailureOutcome } from "../identity/index.ts";
 import { ASANA_ERROR_CODES, asanaFailure } from "./errors.ts";
 import {
   executeAttachmentUpload,
@@ -74,7 +75,7 @@ const runTaskAttach = async (
       {
         code: error.code,
         message: error.message,
-        outcome: asanaWriteOutcome(error.code, error.details?.status),
+        outcome: writeFailureOutcome(attached.error.failed),
         ...(error.hint ? { hint: error.hint + " " + hint } : {}),
       },
       { target, hint },
