@@ -1,5 +1,6 @@
 import { Command, type OutputConfiguration } from "commander";
 
+import { version as packageVersion } from "../../package.json";
 import { resolveToken } from "../auth/index.ts";
 import type { Result } from "../shared/result.ts";
 import { renderUpdateNotice } from "../update/index.ts";
@@ -148,7 +149,7 @@ export const execute = async (
   argv: readonly string[],
   dependencies: ExecuteDependencies,
 ): Promise<Execution> => {
-  const version = dependencies.version ?? "0.14.0";
+  const version = dependencies.version ?? packageVersion;
   const program = new Command()
     .name("asana-cli")
     .version(version, "-v, --version");

@@ -17,7 +17,12 @@ const EXIT_CATEGORIES = {
   130: "interrupted",
 } as const;
 
-const PARTIAL_RESULT = { exit_code: 1, output: "stdout" } as const;
+const PARTIAL_RESULT = {
+  schema_version: 2,
+  exit_code: 1,
+  interrupted_exit_code: 130,
+  output: "stdout",
+} as const;
 
 type ExitCode = keyof typeof EXIT_CATEGORIES;
 
