@@ -36,6 +36,7 @@ export const writeFailureOutcome = ({
     kind === "network" ||
     kind === "upstream_unavailable" ||
     kind === "timeout" ||
+    status === 408 ||
     (status !== undefined && status >= 500)
     ? "unknown"
     : "failed";

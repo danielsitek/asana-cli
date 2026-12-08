@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { execute } from "../cli/index.ts";
 import { withNetworkDeadline } from "../shared/network-deadline.ts";
@@ -573,6 +573,36 @@ describe("CLI network deadlines", () => {
         ],
       },
     });
+  });
+
+  test("keeps a confirmed rejection when the deadline expires during error body reading", async () => {
+    const client = new AsanaHttpClient();
+    const deadline = new AbortController();
+    const response = new ReadableStream(
+      {
+        pull(controller) {
+          deadline.abort();
+          controller.error(new Error("Body interrupted"));
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const fetch = spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(response, { status: 403 }),
+    );
+    try {
+      const result = await withNetworkDeadline(deadline.signal, () =>
+        client.updateTask("token", "123", { assignee: "789" }),
+      );
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        ok: false,
+        error: { kind: "timeout", writeOutcome: "failed" },
+      });
+      if (!result.ok) expect(result.error.hint).toBeUndefined();
+    } finally {
+      fetch.mockRestore();
+    }
   });
 
   test("advises checking the result of a timed-out POST", async () => {

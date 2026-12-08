@@ -78,6 +78,20 @@ const deadlineError = (inFlight?: RequestOptions): IdentityError => ({
       }),
 });
 
+const deadlineAfterResponse = (
+  options: RequestOptions,
+  status: number,
+): IdentityError => {
+  // The rejection is confirmed even if the body with optional diagnostics
+  // could not be read within the deadline.
+  return options.method !== "GET" &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408
+    ? { ...deadlineError(), writeOutcome: "failed" }
+    : deadlineError(options);
+};
+
 const unknownWriteOutcome = (
   options: GuardedWriteOptions,
   status?: number,
@@ -391,7 +405,10 @@ export class AsanaHttpTransport {
           }
         : await failedResponseOutcome(options, response, token, lastAttempt);
       return deadline?.aborted
-        ? { kind: "complete", result: err(deadlineError(options)) }
+        ? {
+            kind: "complete",
+            result: err(deadlineAfterResponse(options, response.status)),
+          }
         : outcome;
     } catch {
       return deadline?.aborted
