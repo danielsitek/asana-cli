@@ -66,11 +66,15 @@ With `--json`, successful reads and writes print a single compact, minified `{"d
 
 A command group without a subcommand prints help to stdout and exits 0. Without `--json`, errors print an `error: …` message to stderr. Syntax errors and `invalid_usage` errors also print command help and exit 2. With `--json`, errors on exits 2–6 print one compact JSON line to stderr and leave stdout empty. Read `error.code`, `error.message`, and `error.retryable`. Use `usage` and `allowed_values` to correct invalid input. Read `hints`, `details.status`, and `details.message` when present. `capabilities --json` lists `error_codes` for each command and maps codes to exit status and retryability in `data.errors`.
 
-On exit 1, read the partial result from stdout and the short diagnostic from stderr. With `--json`, check `meta.partial`, keep the confirmed results in `data.completed`, and inspect the stage named by `data.failed` and the explanation in `data.message`.
+On exit 1, read the partial result from stdout and the diagnostic from stderr. In JSON, check `meta.partial`, keep `data.completed`, and inspect the stage named by `data.failed`. Read `meta.error.code`, `outcome` (`failed`, `unknown`, or `not_run`), and `hint`, plus `meta.target` when present. The whole partial command has `meta.error.retryable: false`.
 
-On Ctrl-C (SIGINT, exit 130), read any partial result from stdout. Verify the interrupted stage before retrying. An in-flight write may have taken effect even when stdout is empty.
+On Ctrl-C (SIGINT, exit 130), stdout may contain a partial result with `meta.error.code: "interrupted"` or the full result if the optional update check had already started. An unacknowledged write may have taken effect, even when stdout is empty. Verify its effect before repeating it.
 
-Before rerunning a failed write, verify its effect in Asana. An `outcome_unknown` error means Asana may have applied the write. Its JSON error includes `retryable: false` and verification guidance in `hints` and `hint`. Retry only after confirming the write did not apply.
+- For a confirmed task GID, run `tasks get <gid>` and use `meta.stages` to identify missing updates. Apply only those updates with `tasks update <gid>`. Replaying `tasks create` can duplicate the task. If the first write is unacknowledged and its GID is unknown, look for the task in its destination first.
+- For a confirmed attachment GID, inspect the task description and reuse the uploaded attachment when completing inline placement.
+- Before repeating local config or skill commands, inspect the confirmed paths and the target. Preserve unrelated files. Keep foreign or newer skill installations unless the user explicitly requests replacement.
+
+For an `outcome_unknown` error outside a partial result, read `hints` and `hint`. Verify the affected resource before repeating the write.
 
 | Exit | Codes or result                                                                           |
 | ---- | ----------------------------------------------------------------------------------------- |
