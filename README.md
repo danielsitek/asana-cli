@@ -624,9 +624,10 @@ credentials, or the Asana API.
 
 ### Partial writes and cancellation
 
-If a later stage fails after a confirmed write, the CLI exits 1 and prints a
-short diagnostic to stderr. Human-readable stdout lists the completed work
-and the failed stage. With `--json`, stdout contains one compact envelope.
+If a later stage stops after a confirmed write, the CLI exits 1. Human-readable
+stdout lists the completed work and the stage where processing stopped. Stderr
+reports the error and gives recovery guidance. With `--json`, stdout contains
+one compact envelope and stderr contains a short diagnostic.
 For example, if task creation succeeds and the assignee update is denied:
 
 ```json
@@ -657,7 +658,8 @@ For example, if task creation succeeds and the assignee update is denied:
         "mutation": { "assignee": "456" },
         "error": {
           "kind": "permission_denied",
-          "message": "Asana permission denied"
+          "message": "Asana permission denied",
+          "status": 403
         }
       },
       { "stage": "my_section", "status": "not_run", "reason": "not_requested" },
@@ -675,8 +677,9 @@ For example, if task creation succeeds and the assignee update is denied:
 or changed file paths. `data.failed` names the stage where processing stopped.
 Read `meta.error.code` and `meta.error.outcome` to distinguish a failure
 (`failed`), a write that may have taken effect (`unknown`), and a pending write
-that never started (`not_run`). `meta.error.retryable` is false for the whole
-command. Follow `meta.error.hint` and inspect `meta.target` when present.
+that never started (`not_run`). An earlier attempt with an uncertain outcome
+keeps that outcome even if a later retry is rejected. `meta.error.retryable`
+is false for the whole command. Follow `meta.error.hint` and inspect `meta.target` when present.
 Task creation includes `meta.stages` with the applied or intended mutations and
 the reason for each stage that never ran. A `finalize` checkpoint preserves
 confirmed writes if result preparation stops after the last write.
