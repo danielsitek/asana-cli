@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { version } from "../../package.json";
 import type { AttachmentGateway } from "../attachments/index.ts";
 import type { AttachmentWriteGateway } from "../attachments/upload.ts";
 
@@ -743,9 +744,9 @@ describe("execute", () => {
     ["long help", ["--help"], "Usage: asana-cli"],
     ["help command", ["tasks", "help", "get"], "Usage: asana-cli tasks get"],
     ["bare parent", ["tasks"], "Usage: asana-cli tasks"],
-    ["short version", ["-v"], "0.14.0\n"],
-    ["long version", ["--version"], "0.14.0\n"],
-    ["subcommand version", ["whoami", "--version"], "0.14.0\n"],
+    ["short version", ["-v"], `${version}\n`],
+    ["long version", ["--version"], `${version}\n`],
+    ["subcommand version", ["whoami", "--version"], `${version}\n`],
     ["completion", ["completion", "zsh"], "#compdef asana-cli"],
     ["discovery", ["capabilities", "--json"], '"schema_version":1'],
     ["skill list", ["skill", "list"], "Codex"],
@@ -855,7 +856,7 @@ describe("execute", () => {
       ["whoami", "--version"],
     ]) {
       expect(await execute(argv, { environment: {}, identity })).toEqual({
-        stdout: "0.14.0\n",
+        stdout: `${version}\n`,
         stderr: "",
         exitCode: 0,
       });
@@ -1304,6 +1305,18 @@ describe("execute", () => {
       "asana-cli workspaces list",
     ]);
     expect(new Set(paths)).toHaveLength(paths.length);
+    expect(
+      envelope.data.commands
+        .filter((command) => command.exit_codes.includes(1))
+        .map((command) => command.path),
+    ).toEqual([
+      "asana-cli config init",
+      "asana-cli config resolve my-tasks",
+      "asana-cli skill uninstall",
+      "asana-cli skill update",
+      "asana-cli tasks attach",
+      "asana-cli tasks create",
+    ]);
 
     for (const command of envelope.data.commands) {
       expect(command.description).not.toBe("");
@@ -1325,7 +1338,12 @@ describe("execute", () => {
       );
       expect(command.markers.partial_result).toEqual(
         command.exit_codes.includes(1)
-          ? { exit_code: 1, output: "stdout" }
+          ? {
+              schema_version: 2,
+              exit_code: 1,
+              interrupted_exit_code: 130,
+              output: "stdout",
+            }
           : undefined,
       );
       expect(command.error_codes).toEqual(

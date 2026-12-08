@@ -4,7 +4,11 @@ description: Use asana-cli to read or update Asana data, manage attachments and 
 allowed-tools: Bash(asana-cli *) Bash(gh issue list *) Bash(gh label list *) Bash(gh issue view *)
 ---
 
-Run `asana-cli --version` and compare the version before any `+` suffix with the minimum CLI version for this skill, **0.14.0**. If it is older, update the CLI before following these workflows. For a development build, use `asana-cli capabilities --json` to confirm the commands and flags available at that revision. Every Asana operation goes through it — never call the Asana REST API, an SDK, a MCP, or curl to route around a missing command; that risks handling `ASANA_CLI_TOKEN` outside its one sanctioned path (the CLI never accepts the token as an argument). If a workflow needs something the CLI doesn't expose, stop and use the closest supported primitive, or follow "Filing a CLI issue" below with the `enhancement` label instead of working around it.
+Run `asana-cli --version` and compare the version before any `+` suffix with the minimum CLI version for this skill, **0.15.0**. If it is older, stop and update the CLI before following these workflows.
+
+Use `asana-cli capabilities --json` to check the installed command and flags, including on development builds. Find the command in `data.commands`. If its `exit_codes` include `1`, require `markers.partial_result.schema_version` to equal `2`. Stop the workflow if the command is missing or the required schema is missing or different. If a write already ran on an incompatible build, keep its output and verify the effect before retrying.
+
+Every Asana operation goes through the CLI — never call the Asana REST API, an SDK, a MCP, or curl to route around a missing command; that risks handling `ASANA_CLI_TOKEN` outside its one sanctioned path (the CLI never accepts the token as an argument). If a workflow needs something the CLI doesn't expose, stop and use the closest supported primitive, or follow "Filing a CLI issue" below with the `enhancement` label instead of working around it.
 
 ## Project initialization
 

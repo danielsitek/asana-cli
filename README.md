@@ -490,12 +490,12 @@ Its `exit_categories` object maps those exit codes to names. The top-level
 
 Each command has a `markers` object. The following keys appear where applicable.
 
-| Key                      | Meaning                                                                                                               |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `paginated`              | The command supports resuming from an offset. Use `meta.next_offset` when `meta.has_more` is true.                    |
-| `transmits_local_files`  | `option` identifies the flag that sends file contents to Asana. `max_bytes`, when present, gives its byte limit.      |
-| `overwrites_local_files` | `option` identifies the download flag that permits replacing an existing output file.                                 |
-| `partial_result`         | `exit_code` and `output` identify how the command reports a partial result. Inspect stdout on exit 1 before retrying. |
+| Key                      | Meaning                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `paginated`              | The command supports resuming from an offset. Use `meta.next_offset` when `meta.has_more` is true.               |
+| `transmits_local_files`  | `option` identifies the flag that sends file contents to Asana. `max_bytes`, when present, gives its byte limit. |
+| `overwrites_local_files` | `option` identifies the download flag that permits replacing an existing output file.                            |
+| `partial_result`         | Identifies the [partial-result schema and exit codes](#partial-writes-and-cancellation).                         |
 
 ## Errors and exit codes
 
@@ -624,6 +624,14 @@ credentials, or the Asana API.
 
 ### Partial writes and cancellation
 
+Starting with v0.15.0, commands that can return a partial result advertise
+`markers.partial_result.schema_version: 2` in `capabilities --json`.
+The marker applies to that command's output and is independent of
+`data.schema_version`, which describes the discovery document itself.
+`exit_code: 1` identifies a partial result on stdout.
+`interrupted_exit_code: 130` means interruption can return a checkpoint on
+stdout. Check for `meta.partial: true` before using the partial decoder.
+
 If a later stage stops after a confirmed write, the CLI exits 1. Human-readable
 stdout lists the completed work and the stage where processing stopped. Stderr
 reports the error and gives recovery guidance. With `--json`, stdout contains
@@ -700,6 +708,27 @@ Verify its effect before deciding whether to repeat it.
   before rerunning. For skill updates or uninstall, inspect the installation or
   directory named in `meta.target`. Preserve unrelated files and keep foreign
   or newer skills unless the user explicitly requests replacement.
+
+#### Migrate a partial-result parser from v0.14.0
+
+The released v0.14.0 marker contains only `exit_code` and `output`. Its
+exit-1 JSON shape depends on the command.
+
+| Command                   | Released v0.14.0                                                                                  | Schema 2                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `tasks create`            | Read the task GID from `data.gid` and stage details from `meta.stages`.                           | Read the confirmed GID from `data.completed.task.gid` and stage details from `meta.stages`.                                     |
+| `tasks attach`            | Read the uploaded attachment from the top-level `completed.upload` and the failure from `failed`. | Read the attachment from `data.completed.upload` and the error from `meta.error`.                                               |
+| `config init --local`     | Read arrays of stage names in `data.completed` and `data.failed`.                                 | Read confirmed paths such as `data.completed.gitignore` and a single stage name in `data.failed`.                               |
+| `config resolve my-tasks` | The command advertises the legacy marker. It writes one config file and emits no partial result.  | A checkpoint after the rename reports `data.completed.local_config` and the `finalize` stage.                                   |
+| `skill update all`        | Read the mutation array from `data.completed` and the error object from `data.failed`.            | Read updated installations from `data.completed.updated`, the stage from `data.failed`, and the error from `meta.error`.        |
+| `skill uninstall`         | Read the mutation array from `data.completed` and the error object from `data.failed`.            | Read the removed installation from `data.completed.uninstalled`, the stage from `data.failed`, and the error from `meta.error`. |
+
+Select the parser from capabilities before running a write. Use the legacy
+command-specific parser only for a known released v0.14.0 build. Unversioned
+partial results from `0.14.0+…` development builds have no stable schema.
+If a build lacks the required marker or advertises an unfamiliar schema, use
+a CLI version that supports your parser. If the write already ran, retain
+stdout and stderr and verify its effect before retrying.
 
 ## Contributing
 
