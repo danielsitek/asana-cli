@@ -9,7 +9,8 @@ const skill = await Bun.file(
   new URL("../skills/asana-cli/SKILL.md", import.meta.url),
 ).text();
 const result = await Bun.$`bun run src/main.ts capabilities --json`.json();
-const { commands }: CapabilityDocument = result.data;
+const capabilities: CapabilityDocument = result.data;
+const { commands } = capabilities;
 const paths = new Map(commands.map((command) => [command.path, command]));
 const groups = new Set(commands.map((command) => command.path.split(" ")[1]));
 const rootOptions = commands.flatMap((command) =>
@@ -19,6 +20,35 @@ const rootOptions = commands.flatMap((command) =>
 );
 const optionFor = (options: readonly CapabilityOption[], flag: string) =>
   options.find((option) => option.flags.includes(flag));
+
+test("the bundled skill requires a versioned partial-result contract", () => {
+  const minimumVersion = skill.match(
+    /minimum CLI version for this skill, \*\*(\d+\.\d+\.\d+)\*\*/,
+  )?.[1];
+  const schemaVersion = skill.match(
+    /require `markers\.partial_result\.schema_version` to equal `(\d+)`/,
+  )?.[1];
+  if (!minimumVersion || !schemaVersion)
+    throw new Error(
+      "Missing CLI or partial-result schema requirement in skill",
+    );
+
+  const matchesVersion = (version: string) =>
+    Bun.semver.satisfies(version.split("+")[0]!, `>=${minimumVersion}`);
+  const matchesSchema = (marker: object | undefined) =>
+    marker !== undefined &&
+    "schema_version" in marker &&
+    marker.schema_version === Number(schemaVersion);
+  const releasedMarker = { exit_code: 1, output: "stdout" };
+  const currentMarker = paths.get("asana-cli tasks create")?.markers
+    .partial_result;
+
+  expect(matchesVersion("0.14.0")).toBe(false);
+  expect(matchesVersion("0.14.0+4ce8b99")).toBe(false);
+  expect(matchesSchema(releasedMarker)).toBe(false);
+  expect(matchesVersion(capabilities.cli_version)).toBe(true);
+  expect(matchesSchema(currentMarker)).toBe(true);
+});
 
 function validateSpan(span: string) {
   const [, ...words] = span.split(/\s+/);

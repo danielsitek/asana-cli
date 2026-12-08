@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file. This project
 follows [Semantic Versioning](https://semver.org/).
 
+## 0.15.0
+
+- Unify partial-write JSON on stdout and preserve write checkpoints on SIGINT.
+  Discover the new contract through `markers.partial_result.schema_version: 2`
+  in `capabilities --json`. See the [migration guide](README.md#migrate-a-partial-result-parser-from-v0140)
+  for the released v0.14.0 shapes.
+- Require CLI v0.15.0 and verify the partial-result schema in the bundled skill.
+
 ## 0.14.0
 
 - Append plain text to task notes with `tasks update --append-notes`, preserving
