@@ -10,7 +10,8 @@ export type WriteProgress = (
   completed: Readonly<Record<string, unknown>>,
   pending: string,
   json: boolean,
-  recovery?: Recovery,
+  recovery?: WriteRecovery &
+    Readonly<{ stages?: (interrupted: boolean) => readonly object[] }>,
 ) => void;
 
 type PartialError = Readonly<{
@@ -19,6 +20,12 @@ type PartialError = Readonly<{
   outcome: WriteFailureOutcome;
   hint?: string;
 }>;
+
+const humanOutcome: Record<WriteFailureOutcome, string> = {
+  failed: "",
+  unknown: "The write may have taken effect.\n",
+  not_run: "No write was started at this stage.\n",
+};
 
 export const partialWrite = (
   completed: Readonly<Record<string, unknown>>,
@@ -50,10 +57,9 @@ export const partialWrite = (
         ].join("\n"),
     stderr:
       `partial write: ${failed}: ${message}\n` +
-      (!json && error.outcome === "unknown"
-        ? "The write may have taken effect.\n"
-        : "") +
-      (!json && hint ? `hint: ${hint}\n` : ""),
+      (json
+        ? ""
+        : humanOutcome[error.outcome] + (hint ? `hint: ${hint}\n` : "")),
     exitCode,
   };
 };
@@ -64,6 +70,8 @@ export const checkpointFailure = (
 ): Execution => {
   const [completed, pending, json, recovery] = progress;
   const finalized = pending === "finalize";
+  const { stages: resolveStages, ...writeRecovery } = recovery ?? {};
+  const stages = resolveStages?.(interrupted);
   return partialWrite(
     completed,
     pending,
@@ -77,7 +85,7 @@ export const checkpointFailure = (
         finalized || recovery?.pendingWrite === false ? "not_run" : "unknown",
       ...(finalized ? { hint: "Use the confirmed results above." } : {}),
     },
-    recovery,
+    { ...writeRecovery, ...(stages ? { stages } : {}) },
     interrupted ? 130 : 1,
   );
 };

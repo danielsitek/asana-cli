@@ -121,7 +121,17 @@ const runTaskCreate = async (
         completedCreation(task, stages),
         pending,
         invocation.json,
-        { stages, hint: taskCreationRecovery(task) },
+        {
+          hint: taskCreationRecovery(task),
+          stages: (interrupted) =>
+            interrupted
+              ? stages
+              : stages.map((stage) =>
+                  stage.status === "interrupted"
+                    ? { ...stage, status: "unknown" }
+                    : stage,
+                ),
+        },
       ),
   });
   if (!created.ok) {

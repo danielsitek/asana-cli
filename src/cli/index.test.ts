@@ -4365,6 +4365,54 @@ describe("tasks create command", () => {
     expect(result.stdout + result.stderr).not.toContain("unsafe detail");
   });
 
+  test("reports an unknown write outcome when a staged writer throws", async () => {
+    const setup = await dependenciesFor();
+    const result = await execute(
+      [
+        "tasks",
+        "create",
+        "--parent",
+        "123",
+        "--name",
+        "Child",
+        "--assignee",
+        "me",
+        "--json",
+      ],
+      {
+        ...setup.dependencies,
+        taskWriter: {
+          updateTask: async () => {
+            throw new Error("private exception detail");
+          },
+        },
+      },
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("unexpected internal error");
+    expect(result.stderr).not.toContain("private exception detail");
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      data: {
+        completed: { task: { gid: "456" }, stages: ["create"] },
+        failed: "assignee",
+      },
+      meta: {
+        error: { code: "internal_error", outcome: "unknown" },
+        stages: [
+          { stage: "create", status: "completed" },
+          {
+            stage: "assignee",
+            status: "unknown",
+            mutation: { assignee: "9001" },
+          },
+          { stage: "my_section", status: "not_run" },
+          { stage: "custom_fields", status: "not_run" },
+        ],
+      },
+    });
+  });
+
   test("preserves confirmed stages when final output preparation throws", async () => {
     const setup = await dependenciesFor([ok({ name: "Child" })]);
     const result = await execute(
