@@ -6,7 +6,7 @@ allowed-tools: Bash(asana-cli *) Bash(gh issue list *) Bash(gh label list *) Bas
 
 Run `asana-cli --version` and compare the version before any `+` suffix with the minimum CLI version for this skill, **0.15.0**. If it is older, stop and update the CLI before following these workflows.
 
-Use `asana-cli capabilities --json` to check the installed command and flags, including on development builds. For commands that can return a partial result, require `markers.partial_result.schema_version` to equal `2` on the command's entry in `data.commands`. If the marker is missing or different for one of those commands, stop that workflow and use a compatible CLI and skill. If a write already ran on an incompatible build, keep its output and verify the effect before retrying.
+Use `asana-cli capabilities --json` to check the installed command and flags, including on development builds. Find the command in `data.commands`. If its `exit_codes` include `1`, require `markers.partial_result.schema_version` to equal `2`. Stop the workflow if the command is missing or the required schema is missing or different. If a write already ran on an incompatible build, keep its output and verify the effect before retrying.
 
 Every Asana operation goes through the CLI — never call the Asana REST API, an SDK, a MCP, or curl to route around a missing command; that risks handling `ASANA_CLI_TOKEN` outside its one sanctioned path (the CLI never accepts the token as an argument). If a workflow needs something the CLI doesn't expose, stop and use the closest supported primitive, or follow "Filing a CLI issue" below with the `enhancement` label instead of working around it.
 

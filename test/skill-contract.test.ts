@@ -23,10 +23,10 @@ const optionFor = (options: readonly CapabilityOption[], flag: string) =>
 
 test("the bundled skill requires a versioned partial-result contract", () => {
   const minimumVersion = skill.match(
-    /minimum CLI version for this skill, \*\*(\d+\.\d+\.\d+)\*\*/,
+    /minimum\s+CLI\s+version\s+for\s+this\s+skill,\s+\*\*(\d+\.\d+\.\d+)\*\*/,
   )?.[1];
   const schemaVersion = skill.match(
-    /require `markers\.partial_result\.schema_version` to equal `(\d+)`/,
+    /require\s+`markers\.partial_result\.schema_version`\s+to\s+equal\s+`(\d+)`/,
   )?.[1];
   if (!minimumVersion || !schemaVersion)
     throw new Error(

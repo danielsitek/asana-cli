@@ -6,12 +6,10 @@ Spans two repos: `asana-cli` (this repo) and `danielsitek/homebrew-tap`.
 
 1. `git checkout main && git fetch --verbose && git pull origin main`, then
    `git checkout -b release/X.Y.Z`.
-2. Bump the version in all four spots (`grep -rn "OLD.VERSION"` to find them
-   all): `package.json`, `src/main.ts` fallback, `src/cli/index.ts` fallback
-   (two occurrences), README install examples/table. Update matching test
-   expectations (`scripts/build.test.ts`, `scripts/verify-release-tag.test.ts`,
-   `src/cli/index.test.ts`).
-3. Add a `CHANGELOG.md` entry above the previous version, grouped from
+2. Set the release version in `package.json` and update the README install
+   examples and table. If the skill requires a contract first shipped in this
+   release, align its minimum version and capability check.
+3. Add or complete the release entry in `CHANGELOG.md` using
    `git log vPREV..HEAD --oneline --no-merges`.
 4. `bun run check` — must pass before committing.
 5. Commit `chore: release X.Y.Z`, push, `gh pr create`.

@@ -714,20 +714,21 @@ Verify its effect before deciding whether to repeat it.
 The released v0.14.0 marker contains only `exit_code` and `output`. Its
 exit-1 JSON shape depends on the command.
 
-| Command               | Released v0.14.0                                                                                  | Schema 2                                                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `tasks create`        | Read the task GID from `data.gid` and stage details from `meta.stages`.                           | Read the confirmed GID from `data.completed.task.gid` and stage details from `meta.stages`.                                     |
-| `tasks attach`        | Read the uploaded attachment from the top-level `completed.upload` and the failure from `failed`. | Read the attachment from `data.completed.upload` and the error from `meta.error`.                                               |
-| `config init --local` | Read arrays of stage names in `data.completed` and `data.failed`.                                 | Read confirmed paths such as `data.completed.gitignore` and a single stage name in `data.failed`.                               |
-| `skill update all`    | Read the mutation array from `data.completed` and the error object from `data.failed`.            | Read updated installations from `data.completed.updated`, the stage from `data.failed`, and the error from `meta.error`.        |
-| `skill uninstall`     | Read the mutation array from `data.completed` and the error object from `data.failed`.            | Read the removed installation from `data.completed.uninstalled`, the stage from `data.failed`, and the error from `meta.error`. |
+| Command                   | Released v0.14.0                                                                                  | Schema 2                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `tasks create`            | Read the task GID from `data.gid` and stage details from `meta.stages`.                           | Read the confirmed GID from `data.completed.task.gid` and stage details from `meta.stages`.                                     |
+| `tasks attach`            | Read the uploaded attachment from the top-level `completed.upload` and the failure from `failed`. | Read the attachment from `data.completed.upload` and the error from `meta.error`.                                               |
+| `config init --local`     | Read arrays of stage names in `data.completed` and `data.failed`.                                 | Read confirmed paths such as `data.completed.gitignore` and a single stage name in `data.failed`.                               |
+| `config resolve my-tasks` | The command advertises the legacy marker. It writes one config file and emits no partial result.  | A checkpoint after the rename reports `data.completed.local_config` and the `finalize` stage.                                   |
+| `skill update all`        | Read the mutation array from `data.completed` and the error object from `data.failed`.            | Read updated installations from `data.completed.updated`, the stage from `data.failed`, and the error from `meta.error`.        |
+| `skill uninstall`         | Read the mutation array from `data.completed` and the error object from `data.failed`.            | Read the removed installation from `data.completed.uninstalled`, the stage from `data.failed`, and the error from `meta.error`. |
 
 Select the parser from capabilities before running a write. Use the legacy
-command-specific parser only for a known released v0.14.0 build. Development
-builds with a `0.14.0+…` version can have either shape. If a build lacks the
-required marker or advertises an unfamiliar schema, use a CLI version that
-supports your parser. If the write already ran, retain stdout and stderr and
-verify its effect before retrying.
+command-specific parser only for a known released v0.14.0 build. Unversioned
+partial results from `0.14.0+…` development builds have no stable schema.
+If a build lacks the required marker or advertises an unfamiliar schema, use
+a CLI version that supports your parser. If the write already ran, retain
+stdout and stderr and verify its effect before retrying.
 
 ## Contributing
 
