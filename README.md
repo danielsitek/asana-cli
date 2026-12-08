@@ -624,31 +624,82 @@ credentials, or the Asana API.
 
 ### Partial writes and cancellation
 
-If a later stage fails after a confirmed write, the CLI exits 1 and prints a
-short diagnostic to stderr. Human-readable stdout lists the completed work
-and the failed stage. With `--json`, stdout contains one compact envelope.
-For example, if task creation succeeds and the assignee update fails:
+If a later stage stops after a confirmed write, the CLI exits 1. Human-readable
+stdout lists the completed work and the stage where processing stopped. Stderr
+reports the error and gives recovery guidance. With `--json`, stdout contains
+one compact envelope and stderr contains a short diagnostic.
+For example, if task creation succeeds and the assignee update is denied:
 
 ```json
 {
   "data": {
     "completed": { "task": { "gid": "123" }, "stages": ["create"] },
     "failed": "assignee",
-    "message": "Asana API request failed"
+    "message": "Asana permission denied"
   },
-  "meta": { "partial": true }
+  "meta": {
+    "partial": true,
+    "error": {
+      "code": "permission_denied",
+      "message": "Asana permission denied",
+      "outcome": "failed",
+      "retryable": false,
+      "hint": "Verify with tasks get 123 and apply only missing updates with tasks update 123."
+    },
+    "stages": [
+      {
+        "stage": "create",
+        "status": "completed",
+        "applied": { "name": "Example" }
+      },
+      {
+        "stage": "assignee",
+        "status": "failed",
+        "mutation": { "assignee": "456" },
+        "error": {
+          "kind": "permission_denied",
+          "message": "Asana permission denied",
+          "status": 403
+        }
+      },
+      { "stage": "my_section", "status": "not_run", "reason": "not_requested" },
+      {
+        "stage": "custom_fields",
+        "status": "not_run",
+        "reason": "not_requested"
+      }
+    ]
+  }
 }
 ```
 
-`data.completed` holds confirmed results, such as a created task, uploaded
-attachment, or changed file. `data.failed` names the stage to inspect and
-`data.message` explains why the command stopped.
+`data.completed` holds confirmed results such as a task GID, attachment GID,
+or changed file paths. `data.failed` names the stage where processing stopped.
+Read `meta.error.code` and `meta.error.outcome` to distinguish a failure
+(`failed`), a write that may have taken effect (`unknown`), and a pending write
+that never started (`not_run`). An earlier attempt with an uncertain outcome
+keeps that outcome even if a later retry is rejected. `meta.error.retryable`
+is false for the whole command. Follow `meta.error.hint` and inspect `meta.target` when present.
+Task creation includes `meta.stages` with the applied or intended mutations and
+the reason for each stage that never ran. A `finalize` checkpoint preserves
+confirmed writes if result preparation stops after the last write.
 
-Ctrl-C (SIGINT) exits 130. During a multi-stage write, the CLI flushes
-confirmed results using the same format. On interruption, `data.failed` names
-the stage whose outcome still needs verification. A request already sent to
-Asana or a filesystem operation in progress may still take effect, even if
-stdout is empty. Check the task, attachment, or local files before retrying.
+Ctrl-C (SIGINT) exits 130. The CLI flushes any checkpoint using the same
+envelope with `meta.error.code: "interrupted"`. If the optional update check
+is already running, stdout can contain the full command result with exit 130.
+An unacknowledged write may have taken effect even if stdout is empty.
+Verify its effect before deciding whether to repeat it.
+
+- For `tasks create` with a confirmed GID, inspect the task with
+  `asana-cli tasks get <gid>` and apply only missing updates with
+  `asana-cli tasks update <gid>`. Calling `tasks create` again can create a
+  duplicate. If the GID is unknown, look for the task in its destination first.
+- For an inline attachment, inspect the task description and reuse the
+  confirmed attachment when completing the inline placement.
+- For `config init --local`, inspect both `.gitignore` and the local config
+  before rerunning. For skill updates or uninstall, inspect the installation or
+  directory named in `meta.target`. Preserve unrelated files and keep foreign
+  or newer skills unless the user explicitly requests replacement.
 
 ## Contributing
 

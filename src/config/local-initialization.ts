@@ -1,3 +1,4 @@
+import type { WriteRecovery } from "../shared/write-progress.ts";
 import type { IdentityError } from "../identity/index.ts";
 import { randomUUID } from "node:crypto";
 import { readFile, rename } from "node:fs/promises";
@@ -110,6 +111,8 @@ export type StageFailureError = Readonly<{
   message: string;
   completed: { gitignore: string };
   failed: "local_config";
+  recovery: WriteRecovery;
+  code: "permission_denied" | "configuration";
 }>;
 
 type LocalConfigInitError = ConfigError | DiscoveryError | StageFailureError;
@@ -371,27 +374,43 @@ const commitLocalConfigFiles = async (
         message: `${stagedGitignore.path}: could not be renamed`,
       });
     }
-    onWriteProgress?.({ gitignore: stagedGitignore.path }, "local_config");
   }
 
+  const completed = stagedGitignore ? { gitignore: stagedGitignore.path } : {};
+  const recovery = {
+    target: { path: localConfigPath },
+    hint: "Inspect .gitignore and the local config before rerunning config init.",
+  };
+  if (stagedGitignore) onWriteProgress?.(completed, "local_config", recovery);
   try {
     await renameFile(temporaryLocalConfigPath, localConfigPath);
     untrackTemporaryPath(temporaryPaths, temporaryLocalConfigPath);
-    return ok(undefined);
-  } catch {
+  } catch (error) {
     await cleanupTempFiles(temporaryPaths);
+    const permissionDenied =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error.code === "EACCES" || error.code === "EPERM");
     return stagedGitignore
       ? err({
           kind: "stage_failure",
           message: `${localConfigPath}: could not be renamed after writing ${stagedGitignore.path}`,
           completed: { gitignore: stagedGitignore.path },
           failed: "local_config",
+          recovery,
+          code: permissionDenied ? "permission_denied" : "configuration",
         })
       : err({
           kind: "configuration",
           message: `${localConfigPath}: could not be renamed`,
         });
   }
+  onWriteProgress?.(
+    { ...completed, local_config: localConfigPath },
+    "finalize",
+  );
+  return ok(undefined);
 };
 
 const writeLocalConfigFiles = async (

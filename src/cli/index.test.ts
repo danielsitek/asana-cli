@@ -237,7 +237,7 @@ describe("attachment commands", () => {
       expect(result.stdout + result.stderr).not.toContain(
         "private server detail",
       );
-      expect(JSON.parse(result.stdout)).toEqual({
+      expect(JSON.parse(result.stdout)).toMatchObject({
         data: {
           completed: {
             upload: {
@@ -250,7 +250,15 @@ describe("attachment commands", () => {
           failed: "inline",
           message: "Asana permission denied",
         },
-        meta: { partial: true },
+        meta: {
+          partial: true,
+          error: {
+            code: "permission_denied",
+            outcome: "failed",
+            retryable: false,
+            hint: expect.stringContaining("reuse the uploaded attachment"),
+          },
+        },
       });
       const human = await execute(
         ["tasks", "attach", "42", "--file", file, "--inline=prepend"],
@@ -260,7 +268,8 @@ describe("attachment commands", () => {
       expect(human.stdout).toContain("7");
       expect(human.stdout.trimStart().startsWith("{")).toBe(false);
       expect(human.stderr).toBe(
-        "partial write: inline: Asana permission denied\n",
+        "partial write: inline: Asana permission denied\n" +
+          "hint: Inspect the description with tasks get 42 --fields=html_notes and reuse the uploaded attachment.\n",
       );
       expect(htmlWritten).toBe(
         '<body><img data-asana-gid="7"><p>Existing</p></body>',
@@ -2230,7 +2239,9 @@ describe("config commands", () => {
           fileOperations: {
             rename: async (oldPath: string, newPath: string) => {
               if (newPath.endsWith(".asana-cli.local.json")) {
-                throw new Error("mock rename failure for local config");
+                throw Object.assign(new Error("private filesystem detail"), {
+                  code: "EACCES",
+                });
               }
               const { rename } = await import("node:fs/promises");
               return rename(oldPath, newPath);
@@ -2243,7 +2254,16 @@ describe("config commands", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("partial write: local_config:");
     const completed = { gitignore: join(root, ".gitignore") };
-    expect(checkpoints).toEqual([[completed, "local_config", true]]);
+    expect(checkpoints).toEqual([
+      [
+        completed,
+        "local_config",
+        true,
+        expect.objectContaining({
+          target: { path: join(root, ".asana-cli.local.json") },
+        }),
+      ],
+    ]);
 
     const parsedOutput = JSON.parse(result.stdout);
     expect(result.stdout).toBe(JSON.stringify(parsedOutput) + "\n");
@@ -2252,7 +2272,14 @@ describe("config commands", () => {
     expect(parsedOutput.data.message).toContain(
       "could not be renamed after writing",
     );
-    expect(parsedOutput.meta).toEqual({ partial: true });
+    expect(parsedOutput.meta).toMatchObject({
+      partial: true,
+      error: { code: "permission_denied", outcome: "failed", retryable: false },
+      target: { path: join(root, ".asana-cli.local.json") },
+    });
+    expect(result.stdout + result.stderr).not.toContain(
+      "private filesystem detail",
+    );
 
     const gitignoreContent = await readFile(join(root, ".gitignore"), "utf8");
     expect(gitignoreContent).toBe("/.asana-cli.local.json\n");
@@ -4278,6 +4305,7 @@ describe("tasks create command", () => {
     );
 
     expect(checkpoints).toEqual([
+      { completed: { stages: [] }, pending: "create", json: true },
       {
         completed: { task: { gid: "456", name: "Child" }, stages: ["create"] },
         pending: "assignee",
@@ -4295,7 +4323,7 @@ describe("tasks create command", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("my_section");
     expect(setup.writer.calls).toHaveLength(2);
-    expect(JSON.parse(result.stdout)).toEqual({
+    expect(JSON.parse(result.stdout)).toMatchObject({
       data: {
         completed: {
           task: { gid: "456", name: "Child" },
@@ -4304,9 +4332,128 @@ describe("tasks create command", () => {
         failed: "my_section",
         message: "Asana API request failed",
       },
-      meta: { partial: true },
+      meta: {
+        partial: true,
+        error: {
+          code: "api",
+          outcome: "failed",
+          retryable: false,
+          hint: expect.stringContaining("tasks update 456"),
+        },
+        stages: [
+          { stage: "create", status: "completed", applied: { name: "Child" } },
+          {
+            stage: "assignee",
+            status: "completed",
+            applied: { assignee: "9001" },
+          },
+          {
+            stage: "my_section",
+            status: "failed",
+            mutation: { assignee_section: "300" },
+            error: { kind: "api" },
+          },
+          {
+            stage: "custom_fields",
+            status: "not_run",
+            reason: "stopped_after_failure",
+            mutation: { custom_fields: { "400": 4 } },
+          },
+        ],
+      },
     });
     expect(result.stdout + result.stderr).not.toContain("unsafe detail");
+  });
+
+  test("reports an unknown write outcome when a staged writer throws", async () => {
+    const setup = await dependenciesFor();
+    const result = await execute(
+      [
+        "tasks",
+        "create",
+        "--parent",
+        "123",
+        "--name",
+        "Child",
+        "--assignee",
+        "me",
+        "--json",
+      ],
+      {
+        ...setup.dependencies,
+        taskWriter: {
+          updateTask: async () => {
+            throw new Error("private exception detail");
+          },
+        },
+      },
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("unexpected internal error");
+    expect(result.stderr).not.toContain("private exception detail");
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      data: {
+        completed: { task: { gid: "456" }, stages: ["create"] },
+        failed: "assignee",
+      },
+      meta: {
+        error: { code: "internal_error", outcome: "unknown" },
+        stages: [
+          { stage: "create", status: "completed" },
+          {
+            stage: "assignee",
+            status: "unknown",
+            mutation: { assignee: "9001" },
+          },
+          { stage: "my_section", status: "not_run" },
+          { stage: "custom_fields", status: "not_run" },
+        ],
+      },
+    });
+  });
+
+  test("preserves confirmed stages when final output preparation throws", async () => {
+    const setup = await dependenciesFor([ok({ name: "Child" })]);
+    const result = await execute(
+      [
+        "tasks",
+        "create",
+        "--parent",
+        "123",
+        "--name",
+        "Child",
+        "--assignee",
+        "me",
+        "--json",
+      ],
+      {
+        ...setup.dependencies,
+        onWriteProgress: (_completed, pending) => {
+          if (pending === "finalize")
+            throw new Error("private exception detail");
+        },
+      },
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("unexpected internal error");
+    expect(result.stderr).not.toContain("private exception detail");
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      data: {
+        completed: { task: { gid: "456" }, stages: ["create", "assignee"] },
+        failed: "finalize",
+      },
+      meta: {
+        error: { code: "internal_error", outcome: "not_run", retryable: false },
+        stages: [
+          { stage: "create", status: "completed" },
+          { stage: "assignee", status: "completed" },
+          { stage: "my_section", status: "not_run" },
+          { stage: "custom_fields", status: "not_run" },
+        ],
+      },
+    });
   });
 
   test("applies a configured default assignee of me when --assignee is omitted", async () => {
@@ -6373,17 +6520,45 @@ describe("skill commands", () => {
       const updated = [
         { agent: "claude-code", scope: "local", path, action: "updated" },
       ];
-      expect(checkpoints).toEqual([[{ updated }, "update_skill", json]]);
+      expect(checkpoints).toEqual([
+        [
+          { updated: [] },
+          "update_skill",
+          json,
+          expect.objectContaining({
+            target: { path, agents: ["claude-code"], scope: "local" },
+          }),
+        ],
+        [{ updated }, "finalize", json, undefined],
+        [
+          { updated },
+          "update_skill",
+          json,
+          expect.objectContaining({ pendingWrite: false }),
+        ],
+      ]);
       expect(result.stderr).toContain("partial write: update_skill:");
       expect(result.stderr).toContain(failingPath);
       if (json) {
-        expect(JSON.parse(result.stdout)).toEqual({
+        expect(JSON.parse(result.stdout)).toMatchObject({
           data: {
             completed: { updated },
             failed: "update_skill",
             message: expect.stringContaining(failingPath),
           },
-          meta: { partial: true },
+          meta: {
+            partial: true,
+            error: {
+              code: "internal_error",
+              outcome: "failed",
+              retryable: false,
+            },
+            target: {
+              path: join(failingPath, "skills", "asana-cli", "SKILL.md"),
+              agents: ["codex", "universal"],
+              scope: "local",
+            },
+          },
         });
       } else {
         expect(result.stdout).toBe(

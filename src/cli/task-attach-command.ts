@@ -1,4 +1,5 @@
 import { partialWrite } from "./partial-write.ts";
+import { writeFailureOutcome } from "../identity/index.ts";
 import { ASANA_ERROR_CODES, asanaFailure } from "./errors.ts";
 import {
   executeAttachmentUpload,
@@ -47,17 +48,18 @@ const runTaskAttach = async (
     );
   }
   if (!writer) return internalError("Attachment writer is required");
+  const target = { task_gid: prepared.value.taskId };
+  const hint = `Inspect the description with tasks get ${target.task_gid} --fields=html_notes and reuse the uploaded attachment.`;
   const attached = await executeAttachmentUpload(
     token.value,
     prepared.value,
     reader,
     writer,
-    (upload) =>
-      context.dependencies.onWriteProgress?.(
-        { upload },
-        "inline",
-        invocation.json,
-      ),
+    (upload, pending) =>
+      context.onWriteProgress({ upload }, pending, invocation.json, {
+        target,
+        hint,
+      }),
   );
   if (!attached.ok) {
     if (attached.error.kind === "invalid_usage")
@@ -65,11 +67,18 @@ const runTaskAttach = async (
     if (attached.error.kind === "internal_error")
       return internalError(attached.error.message);
     if (attached.error.kind !== "partial") return asanaFailure(attached.error);
+    const { error } = asanaFailure(attached.error.failed);
     return partialWrite(
       { upload: attached.error.uploaded },
       "inline",
-      asanaFailure(attached.error.failed).error.message,
       invocation.json,
+      {
+        code: error.code,
+        message: error.message,
+        outcome: writeFailureOutcome(attached.error.failed),
+        ...(error.hint ? { hint: error.hint + " " + hint } : {}),
+      },
+      { target, hint },
     );
   }
   return {

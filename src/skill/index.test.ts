@@ -6,6 +6,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  realpath,
   rm,
   stat,
   symlink,
@@ -429,6 +430,9 @@ describe("bundled skill mutations", () => {
               },
             },
             "remove_directory",
+            expect.objectContaining({
+              target: { path: await realpath(dirname(path)) },
+            }),
           ],
         ]);
         expect(await Bun.file(path).exists()).toBe(false);

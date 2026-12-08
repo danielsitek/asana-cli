@@ -60,14 +60,19 @@ const taskCreationDependencies = (
 };
 
 const completedCreation = (
-  task: Task,
+  task: Task | undefined,
   stages: readonly TaskCreationStage[],
 ) => ({
-  task,
+  ...(task === undefined ? {} : { task }),
   stages: stages
     .filter((stage) => stage.status === "completed")
     .map((stage) => stage.stage),
 });
+
+const taskCreationRecovery = (task: Task | undefined): string =>
+  task?.gid === undefined
+    ? "Look for the task in its destination before running tasks create again."
+    : `Verify with tasks get ${task.gid} and apply only missing updates with tasks update ${task.gid}.`;
 
 const runTaskCreate = async (
   context: TaskCommandContext,
@@ -111,24 +116,43 @@ const runTaskCreate = async (
   const created = await executeTaskCreation(token.value, prepared.value, {
     ...dependencies,
     creator,
-    onStageStart: (task, stages, pending) =>
-      context.dependencies.onWriteProgress?.(
+    onProgress: (task, stages, pending) =>
+      context.onWriteProgress(
         completedCreation(task, stages),
         pending,
         invocation.json,
+        {
+          hint: taskCreationRecovery(task),
+          stages: (interrupted) =>
+            interrupted
+              ? stages
+              : stages.map((stage) =>
+                  stage.status === "interrupted"
+                    ? { ...stage, status: "unknown" }
+                    : stage,
+                ),
+        },
       ),
   });
   if (!created.ok) {
     return renderTaskWorkflowFailure(created.error, context.usageError);
   }
   const { task, stages } = created.value;
-  const failed = stages.find((stage) => stage.status === "failed");
-  if (failed) {
+  const stopped = stages.find((stage) => "error" in stage);
+  if (stopped) {
     return partialWrite(
       completedCreation(task, stages),
-      failed.stage,
-      failed.error?.message ?? "Task update failed",
+      stopped.stage,
       invocation.json,
+      {
+        code: stopped.error.kind,
+        message: stopped.error.message,
+        outcome: stopped.status,
+        ...(stopped.error.hint
+          ? { hint: stopped.error.hint + " " + taskCreationRecovery(task) }
+          : {}),
+      },
+      { stages, hint: taskCreationRecovery(task) },
     );
   }
   return {

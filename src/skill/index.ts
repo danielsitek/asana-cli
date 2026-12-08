@@ -1,4 +1,7 @@
-import type { WriteProgressObserver } from "../shared/write-progress.ts";
+import type {
+  WriteProgressObserver,
+  WriteRecovery,
+} from "../shared/write-progress.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
   link,
@@ -66,9 +69,17 @@ export type SkillContext = Readonly<{
   home: string;
 }>;
 
-type PartialSkillWrite =
-  | { failed: "update_skill"; completed: { updated: readonly SkillMutation[] } }
-  | { failed: "remove_directory"; completed: { uninstalled: SkillMutation } };
+type PartialSkillWrite = Readonly<{ recovery: WriteRecovery }> &
+  (
+    | Readonly<{
+        failed: "update_skill";
+        completed: { updated: readonly SkillMutation[] };
+      }>
+    | Readonly<{
+        failed: "remove_directory";
+        completed: { uninstalled: SkillMutation };
+      }>
+  );
 
 export type SkillError = Readonly<{
   kind:
@@ -395,13 +406,23 @@ export const updateAllSkills = async (
   const updated: SkillMutation[] = [];
   const skipped: SkillUpdateAllResult["skipped"][number][] = [];
   for (const [path, agents] of targets) {
-    const partial: PartialSkillWrite | undefined = updated.length
-      ? { completed: { updated: [...updated] }, failed: "update_skill" }
-      : undefined;
-    if (partial) context.onWriteProgress?.(partial.completed, partial.failed);
+    const partial: PartialSkillWrite = {
+      completed: { updated: [...updated] },
+      failed: "update_skill",
+      recovery: {
+        target: { path, agents, scope },
+        hint: "Inspect the target skill before updating it again. Keep foreign and newer installations unless replacement was requested.",
+      },
+    };
+    if (updated.length) {
+      context.onWriteProgress?.(partial.completed, partial.failed, {
+        ...partial.recovery,
+        pendingWrite: false,
+      });
+    }
     const installed = await inspectInstallation(root, path, force);
     if (!installed.ok) {
-      return partial ? err({ ...installed.error, partial }) : installed;
+      return updated.length ? err({ ...installed.error, partial }) : installed;
     }
     const state = installed.value;
     if (
@@ -418,13 +439,19 @@ export const updateAllSkills = async (
       }
       continue;
     }
+    context.onWriteProgress?.(
+      partial.completed,
+      partial.failed,
+      partial.recovery,
+    );
     const written = await replaceFile(root, path, force, true);
     if (!written.ok) {
-      return partial ? err({ ...written.error, partial }) : written;
+      return updated.length ? err({ ...written.error, partial }) : written;
     }
     for (const agent of agents) {
       updated.push({ agent, scope, path, action: "updated" });
     }
+    context.onWriteProgress?.({ updated: [...updated] }, "finalize");
   }
   return ok({ updated, skipped });
 };
@@ -455,22 +482,33 @@ export const uninstallSkill = async (
       } catch {
         return err(filesystemError("uninstall", path));
       }
-      if (linked) return ok(undefined);
+      if (linked) {
+        context.onWriteProgress?.({ uninstalled: mutation }, "finalize");
+        return ok(undefined);
+      }
       const partial: PartialSkillWrite = {
         completed: { uninstalled: mutation },
         failed: "remove_directory",
+        recovery: {
+          target: { path: directory },
+          hint: "Inspect the skill directory and preserve any unrelated files.",
+        },
       };
-      context.onWriteProgress?.(partial.completed, partial.failed);
+      context.onWriteProgress?.(
+        partial.completed,
+        partial.failed,
+        partial.recovery,
+      );
       try {
         await rmdir(directory);
-        return ok(undefined);
       } catch (error) {
-        return hasCode(error, "ENOTEMPTY", "EEXIST", "ENOENT")
-          ? ok(undefined)
-          : err({
-              ...filesystemError("remove the empty directory for", path),
-              partial,
-            });
+        if (!hasCode(error, "ENOTEMPTY", "EEXIST", "ENOENT"))
+          return err({
+            ...filesystemError("remove the empty directory for", path),
+            partial,
+          });
       }
+      context.onWriteProgress?.(partial.completed, "finalize");
+      return ok(undefined);
     },
   );

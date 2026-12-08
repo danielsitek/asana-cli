@@ -46,8 +46,9 @@ export const renderSkillError = (
     return partialWrite(
       error.partial.completed,
       error.partial.failed,
-      error.message,
       json,
+      { code, message: error.message, outcome: "failed" },
+      error.partial.recovery,
     );
   }
   return commandError(

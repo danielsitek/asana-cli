@@ -75,8 +75,17 @@ const requireConfig = async (
     return { ok: false, error: renderConfigFailure(initialized.error) };
   }
   if (initialized.error.kind === "stage_failure") {
-    const { completed, failed, message } = initialized.error;
-    return { ok: false, error: partialWrite(completed, failed, message, json) };
+    const { completed, failed, message, recovery, code } = initialized.error;
+    return {
+      ok: false,
+      error: partialWrite(
+        completed,
+        failed,
+        json,
+        { code, message, outcome: "failed" },
+        recovery,
+      ),
+    };
   }
   return {
     ok: false,

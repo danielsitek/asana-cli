@@ -2,6 +2,8 @@ import type { Result } from "../shared/result.ts";
 
 export type Identity = Readonly<{ gid: string; name: string }>;
 
+export type WriteFailureOutcome = "failed" | "unknown" | "not_run";
+
 export type IdentityError<Kind extends string = never> = Readonly<{
   kind:
     | Kind
@@ -17,7 +19,28 @@ export type IdentityError<Kind extends string = never> = Readonly<{
   status?: number;
   hint?: string;
   asanaMessage?: string;
+  writeOutcome?: WriteFailureOutcome;
 }>;
+
+export const writeFailureOutcome = ({
+  kind,
+  status,
+  writeOutcome,
+}: Pick<
+  IdentityError<"outcome_unknown" | "not_found">,
+  "kind" | "status" | "writeOutcome"
+>): WriteFailureOutcome => {
+  if (writeOutcome !== undefined) return writeOutcome;
+  return kind === "outcome_unknown" ||
+    kind === "invalid_response" ||
+    kind === "network" ||
+    kind === "upstream_unavailable" ||
+    kind === "timeout" ||
+    status === 408 ||
+    (status !== undefined && status >= 500)
+    ? "unknown"
+    : "failed";
+};
 
 export interface IdentityGateway {
   getAuthenticatedUser(token: string): Promise<Result<Identity, IdentityError>>;
