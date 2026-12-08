@@ -1,4 +1,4 @@
-import { partialWrite } from "./partial-write.ts";
+import { asanaWriteOutcome, partialWrite } from "./partial-write.ts";
 import { ASANA_ERROR_CODES } from "./errors.ts";
 import { resolveConfig } from "../config/index.ts";
 import {
@@ -60,14 +60,19 @@ const taskCreationDependencies = (
 };
 
 const completedCreation = (
-  task: Task,
+  task: Task | undefined,
   stages: readonly TaskCreationStage[],
 ) => ({
-  task,
+  ...(task === undefined ? {} : { task }),
   stages: stages
     .filter((stage) => stage.status === "completed")
     .map((stage) => stage.stage),
 });
+
+const taskCreationRecovery = (task: Task | undefined): string =>
+  task?.gid === undefined
+    ? "Look for the task in its destination before running tasks create again."
+    : `Verify with tasks get ${task.gid} and apply only missing updates with tasks update ${task.gid}.`;
 
 const runTaskCreate = async (
   context: TaskCommandContext,
@@ -111,11 +116,12 @@ const runTaskCreate = async (
   const created = await executeTaskCreation(token.value, prepared.value, {
     ...dependencies,
     creator,
-    onStageStart: (task, stages, pending) =>
-      context.dependencies.onWriteProgress?.(
+    onProgress: (task, stages, pending) =>
+      context.onWriteProgress(
         completedCreation(task, stages),
         pending,
         invocation.json,
+        { stages, hint: taskCreationRecovery(task) },
       ),
   });
   if (!created.ok) {
@@ -123,12 +129,20 @@ const runTaskCreate = async (
   }
   const { task, stages } = created.value;
   const failed = stages.find((stage) => stage.status === "failed");
-  if (failed) {
+  if (failed?.error) {
     return partialWrite(
       completedCreation(task, stages),
       failed.stage,
-      failed.error?.message ?? "Task update failed",
       invocation.json,
+      {
+        code: failed.error.kind,
+        message: failed.error.message,
+        outcome: asanaWriteOutcome(failed.error.kind, failed.error.status),
+        ...(failed.error.hint
+          ? { hint: failed.error.hint + " " + taskCreationRecovery(task) }
+          : {}),
+      },
+      { stages, hint: taskCreationRecovery(task) },
     );
   }
   return {

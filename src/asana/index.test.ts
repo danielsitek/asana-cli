@@ -402,7 +402,15 @@ describe("CLI network deadlines", () => {
         failed: "assignee",
         message: "Command network deadline exceeded",
       },
-      meta: { partial: true },
+      meta: {
+        partial: true,
+        error: {
+          code: "timeout",
+          outcome: "unknown",
+          retryable: false,
+          hint: expect.stringContaining("tasks update 123"),
+        },
+      },
     });
   });
 

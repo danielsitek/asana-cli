@@ -7,7 +7,7 @@ import {
 import { withNetworkDeadline } from "../shared/network-deadline.ts";
 import { formatCommandResult } from "./command-output.ts";
 import type { Execution } from "./contracts.ts";
-import { commandError, usageError } from "./errors.ts";
+import { usageError } from "./errors.ts";
 import { acceptsFieldsOptionAtPath } from "./field-selection.ts";
 
 type Invocation = { command: Command; json: boolean };
@@ -209,11 +209,7 @@ export const createCliParser = (program: Command) => {
       if (error instanceof CommanderError) {
         return formatParserError(error, argv, output, invocation);
       }
-      return formatCommandResult(
-        commandError("internal_error", "An unexpected internal error occurred"),
-        invocation.json,
-        invocation.command,
-      );
+      throw error;
     } finally {
       clearTimeout(deadlineTimer);
     }

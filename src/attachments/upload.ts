@@ -200,7 +200,10 @@ export const executeAttachmentUpload = async (
   prepared: PreparedUpload,
   reader: TaskGateway | undefined,
   writer: AttachmentWriteGateway,
-  onInlineStart?: (uploaded: UploadedAttachment) => void,
+  onProgress?: (
+    uploaded: UploadedAttachment,
+    pending: "inline" | "finalize",
+  ) => void,
 ): Promise<Result<UploadedAttachment, AttachmentUploadError>> => {
   const notes = await readInlineNotes(token, prepared, reader);
   if (!notes.ok) return notes;
@@ -210,8 +213,11 @@ export const executeAttachmentUpload = async (
     prepared,
   );
   if (!uploaded.ok) return uploaded;
-  if (!prepared.inline || notes.value === undefined) return uploaded;
-  onInlineStart?.(uploaded.value);
+  if (!prepared.inline || notes.value === undefined) {
+    onProgress?.(uploaded.value, "finalize");
+    return uploaded;
+  }
+  onProgress?.(uploaded.value, "inline");
   const updated = insertInlineImage(
     notes.value,
     uploaded.value.gid,
@@ -228,7 +234,12 @@ export const executeAttachmentUpload = async (
     prepared.taskId,
     updated.value,
   );
-  return written.ok
-    ? uploaded
-    : err({ kind: "partial", uploaded: uploaded.value, failed: written.error });
+  if (!written.ok)
+    return err({
+      kind: "partial",
+      uploaded: uploaded.value,
+      failed: written.error,
+    });
+  onProgress?.(uploaded.value, "finalize");
+  return uploaded;
 };

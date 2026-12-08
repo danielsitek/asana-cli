@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { AsanaHttpClient } from "./asana/index.ts";
 import { AsanaAttachmentWriter } from "./asana/attachment-writes.ts";
-import { partialWrite } from "./cli/partial-write.ts";
+import { checkpointFailure } from "./cli/partial-write.ts";
 import { execute, type Execution } from "./cli/index.ts";
 import { checkForUpdate } from "./update/index.ts";
 
@@ -31,14 +31,8 @@ const onInterrupt = () => {
 process.once("SIGINT", onInterrupt);
 
 const result = await execute(Bun.argv.slice(2), {
-  onWriteProgress: (completed, pending, json) => {
-    interruptResult = () =>
-      partialWrite(
-        completed,
-        pending,
-        "Interrupted. Verify this stage before retrying.",
-        json,
-      );
+  onWriteProgress: (...checkpoint) => {
+    interruptResult = () => checkpointFailure(checkpoint, true);
   },
   environment: process.env,
   stdoutIsTTY: process.stdout.isTTY === true,
@@ -71,7 +65,10 @@ const result = await execute(Bun.argv.slice(2), {
   ...(updateChecksEnabled
     ? {
         checkForUpdate: (completed: Execution) => {
-          interruptResult = () => completed;
+          interruptResult = () => ({
+            ...completed,
+            stderr: completed.stderr + "Interrupted during update check.\n",
+          });
           return checkForUpdate({
             currentVersion: version,
             cacheDirectory: join(

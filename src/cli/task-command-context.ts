@@ -12,10 +12,10 @@ import type { ErrorAdvice } from "../shared/errors.ts";
 import { asanaFailure, commandError } from "./errors.ts";
 import { renderConfigFailure } from "./config-error.ts";
 import type { ExecuteDependencies, CommandResult } from "./contracts.ts";
+import type { WriteProgress } from "./partial-write.ts";
 
 export type TaskCommandDependencies = Pick<
   ExecuteDependencies,
-  | "onWriteProgress"
   | "identity"
   | "taskReader"
   | "taskTargetReader"
@@ -45,6 +45,7 @@ export type TaskInvocation = Readonly<{
 export type TaskCommandContext = Readonly<{
   tasks: Command;
   dependencies: TaskCommandDependencies;
+  onWriteProgress: WriteProgress;
   beginCommand: () => TaskInvocation;
   complete: (execution: CommandResult) => void;
   requireToken: () => Result<string, CommandResult>;
@@ -55,6 +56,7 @@ export type TaskCommandContext = Readonly<{
 export type TaskCommandRegistration = Readonly<{
   program: Command;
   dependencies: TaskCommandDependencies;
+  onWriteProgress: WriteProgress;
   beginCommand: () => TaskInvocation;
   complete: (execution: CommandResult) => void;
   requireToken: () => Result<string, CommandResult>;

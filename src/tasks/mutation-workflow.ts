@@ -286,10 +286,24 @@ const publicTaskError = (
       error.kind === "not_found"
         ? "Task not found"
         : error.kind === "outcome_unknown"
-          ? error.message
+          ? "Asana may have applied the write"
           : ASANA_FAILURE_MESSAGES[error.kind],
+    ...(error.hint === undefined ? {} : { hint: error.hint }),
+    ...(error.status === undefined ? {} : { status: error.status }),
   };
 };
+
+const remainingCreationStages = (
+  requested: readonly RequestedCreationStage[],
+  reason: "stopped_after_failure" | "stopped_before_stage",
+): TaskCreationStage[] =>
+  requested.map(([stage, mutation]) => ({
+    stage,
+    status: "not_run",
+    ...(mutation === undefined
+      ? { reason: "not_requested" }
+      : { reason, mutation }),
+  }));
 
 const applyCreationStages = async (
   token: string,
@@ -298,49 +312,52 @@ const applyCreationStages = async (
   requestedStages: readonly RequestedCreationStage[],
   writer: TaskMutationGateway,
   fields: readonly string[] | undefined,
-  onStageStart: TaskCreationDependencies["onStageStart"],
+  onProgress: TaskCreationDependencies["onProgress"],
 ): Promise<TaskCreationResult> => {
   let task: Task = initialTask;
-  let stopped = false;
   const stages: TaskCreationStage[] = [createStage];
-  for (const [stage, applied] of requestedStages) {
-    if (applied === undefined) {
+  for (const [index, [stage, mutation]] of requestedStages.entries()) {
+    if (mutation === undefined) {
       stages.push({ stage, status: "not_run", reason: "not_requested" });
       continue;
     }
-    if (stopped) {
-      stages.push({
-        stage,
-        status: "not_run",
-        reason: "stopped_after_failure",
-      });
-      continue;
-    }
-    onStageStart?.({ ...task, gid: initialTask.gid }, [...stages], stage);
+    const remaining = requestedStages.slice(index + 1);
+    onProgress?.(
+      { ...task, gid: initialTask.gid },
+      [
+        ...stages,
+        { stage, status: "unknown", mutation },
+        ...remainingCreationStages(remaining, "stopped_before_stage"),
+      ],
+      stage,
+    );
     const updated = await writer.updateTask(
       token,
       initialTask.gid,
-      applied,
+      mutation,
       fields,
     );
     if (!updated.ok) {
-      stages.push({
-        stage,
-        status: "failed",
-        applied,
-        error: publicTaskError(updated.error),
-      });
-      stopped = true;
-      continue;
+      return {
+        task: { ...task, gid: initialTask.gid },
+        stages: [
+          ...stages,
+          {
+            stage,
+            status: "failed",
+            mutation,
+            error: publicTaskError(updated.error),
+          },
+          ...remainingCreationStages(remaining, "stopped_after_failure"),
+        ],
+        complete: false,
+      };
     }
     task = updated.value;
-    stages.push({ stage, status: "completed", applied });
+    stages.push({ stage, status: "completed", applied: mutation });
   }
-  return {
-    task: stopped ? { ...task, gid: initialTask.gid } : task,
-    stages,
-    complete: !stopped,
-  };
+  onProgress?.({ ...task, gid: initialTask.gid }, stages, "finalize");
+  return { task, stages, complete: true };
 };
 
 const planTaskCreation = async (
@@ -409,6 +426,14 @@ export const executeTaskCreation = async (
   );
   if (!validWriter.ok) return validWriter;
 
+  dependencies.onProgress?.(
+    undefined,
+    [
+      { stage: "create", status: "unknown", mutation: createMutation },
+      ...remainingCreationStages(requestedStages, "stopped_before_stage"),
+    ],
+    "create",
+  );
   const created = await dependencies.creator.createTask(
     token,
     prepared.target,
@@ -422,10 +447,11 @@ export const executeTaskCreation = async (
     applied: createMutation,
   };
   if (!dependencies.writer) {
-    const stages: TaskCreationStage[] = [createStage];
-    for (const [stage] of requestedStages) {
-      stages.push({ stage, status: "not_run", reason: "not_requested" });
-    }
+    const stages = [
+      createStage,
+      ...remainingCreationStages(requestedStages, "stopped_before_stage"),
+    ];
+    dependencies.onProgress?.(created.value, stages, "finalize");
     return ok({ task: created.value, stages, complete: true });
   }
   const applied = await applyCreationStages(
@@ -435,7 +461,7 @@ export const executeTaskCreation = async (
     requestedStages,
     dependencies.writer,
     prepared.fields,
-    dependencies.onStageStart,
+    dependencies.onProgress,
   );
   return ok(applied);
 };

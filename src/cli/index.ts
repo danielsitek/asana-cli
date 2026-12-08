@@ -24,6 +24,7 @@ import {
   registerWhoamiCommand,
   registerWorkspaceCommands,
 } from "./core-commands.ts";
+import { checkpointFailure, type WriteProgress } from "./partial-write.ts";
 import { commandError, usageError } from "./errors.ts";
 
 export type { ExecuteDependencies, Execution } from "./contracts.ts";
@@ -60,6 +61,7 @@ const registerCommands = (
   dependencies: ExecuteDependencies,
   version: string,
   outputConfiguration: OutputConfiguration,
+  onWriteProgress: WriteProgress,
 ): void => {
   const { program, beginCommand, complete } = registration;
   const authenticatedRegistration = {
@@ -70,13 +72,19 @@ const registerCommands = (
   };
   registerWhoamiCommand(authenticatedRegistration, version);
 
-  const localContext = (json: boolean) => {
-    const { configuration, onWriteProgress } = dependencies;
-    if (!configuration || !onWriteProgress) return configuration;
+  const localContext = (
+    json: boolean,
+  ): ExecuteDependencies["configuration"] => {
+    const { configuration } = dependencies;
+    if (!configuration) return undefined;
     return {
       ...configuration,
-      onWriteProgress: (completed: Record<string, unknown>, pending: string) =>
-        onWriteProgress(completed, pending, json),
+      onWriteProgress: (completed, pending, recovery) => {
+        onWriteProgress(completed, pending, json, recovery);
+        if (!dependencies.onWriteProgress) {
+          configuration.onWriteProgress?.(completed, pending, recovery);
+        }
+      },
     };
   };
 
@@ -124,7 +132,7 @@ const registerCommands = (
       return { json, ...(fields === undefined ? {} : { fields }) };
     },
   };
-  registerTaskCommands(fieldCommandRegistration);
+  registerTaskCommands({ ...fieldCommandRegistration, onWriteProgress });
   registerAttachmentCommands({
     ...authenticatedRegistration,
     outputConfiguration,
@@ -147,6 +155,7 @@ export const execute = async (
   const parser = createCliParser(program);
   let invoked = false;
   let result: CommandResult | undefined;
+  let checkpoint: Parameters<WriteProgress> | undefined;
 
   registerCommands(
     {
@@ -162,22 +171,37 @@ export const execute = async (
     dependencies,
     version,
     parser.outputConfiguration,
+    (...progress) => {
+      checkpoint = progress;
+      dependencies.onWriteProgress?.(...progress);
+    },
   );
 
-  const parserExecution = await parser.parse(argv);
-  if (parserExecution) return parserExecution;
+  try {
+    const parserExecution = await parser.parse(argv);
+    if (parserExecution) return parserExecution;
 
-  const { json, command } = parser.invocation;
-  const execution =
-    result ??
-    usageError(invoked ? "Command did not complete" : "A command is required");
-  const formatted = formatCommandResult(execution, json, command);
-  if (
-    json ||
-    isLocalCommand(command) ||
-    command.opts().dryRun === true ||
-    program.opts().timeout !== undefined
-  )
-    return formatted;
-  return appendUpdateNotice(formatted, dependencies);
+    const { json, command } = parser.invocation;
+    const execution =
+      result ??
+      usageError(
+        invoked ? "Command did not complete" : "A command is required",
+      );
+    const formatted = formatCommandResult(execution, json, command);
+    if (
+      json ||
+      isLocalCommand(command) ||
+      command.opts().dryRun === true ||
+      program.opts().timeout !== undefined
+    )
+      return formatted;
+    return appendUpdateNotice(formatted, dependencies);
+  } catch {
+    if (checkpoint) return checkpointFailure(checkpoint, false);
+    return formatCommandResult(
+      commandError("internal_error", "An unexpected internal error occurred"),
+      parser.invocation.json,
+      parser.invocation.command,
+    );
+  }
 };

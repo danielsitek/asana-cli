@@ -234,10 +234,16 @@ export type TaskCreationStageName =
 
 export type TaskCreationStage = Readonly<{
   stage: TaskCreationStageName;
-  status: "completed" | "failed" | "not_run";
+  status: "completed" | "failed" | "not_run" | "unknown" | "interrupted";
   applied?: TaskMutation;
-  error?: Readonly<{ kind: TaskWriteError["kind"]; message: string }>;
-  reason?: "not_requested" | "stopped_after_failure";
+  mutation?: TaskMutation;
+  error?: Readonly<{
+    kind: TaskWriteError["kind"];
+    message: string;
+    hint?: string;
+    status?: number;
+  }>;
+  reason?: "not_requested" | "stopped_after_failure" | "stopped_before_stage";
 }>;
 
 export type TaskCreationResult = Readonly<{
@@ -248,10 +254,10 @@ export type TaskCreationResult = Readonly<{
 
 export type TaskCreationDependencies = TaskMaterializationDependencies &
   Readonly<{
-    onStageStart?: (
-      task: Task,
+    onProgress?: (
+      task: Task | undefined,
       stages: readonly TaskCreationStage[],
-      pending: TaskCreationStageName,
+      pending: TaskCreationStageName | "finalize",
     ) => void;
     creator: TaskCreationGateway;
     writer?: TaskMutationGateway;
