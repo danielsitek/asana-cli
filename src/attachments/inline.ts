@@ -18,6 +18,10 @@ type InlineTarget = Readonly<{
   inline: "append" | "prepend";
 }>;
 
+type InlineError =
+  | TaskReadError
+  | Readonly<{ kind: "invalid_usage"; message: string }>;
+
 export const prepareExistingInline = (
   id: string,
   gid: string,
@@ -45,19 +49,12 @@ const containsInlineImage = (content: string, gid: string): boolean => {
   return found;
 };
 
-export const planExistingInline = async (
+const readInlineAttachment = async (
   token: string,
   target: InlineTarget,
   attachments: AttachmentGateway,
-  tasks: TaskGateway,
-): Promise<
-  Result<
-    | Readonly<{ status: "unchanged" }>
-    | Readonly<{ status: "inserted"; htmlNotes: string }>,
-    TaskReadError | Readonly<{ kind: "invalid_usage"; message: string }>
-  >
-> => {
-  const { task_gid: taskId, attachment_gid: gid, inline } = target;
+): Promise<Result<Readonly<{ download_url: string | null }>, InlineError>> => {
+  const { task_gid: taskId, attachment_gid: gid } = target;
   const attachment = await attachments.getAttachment(token, gid);
   if (!attachment.ok) return attachment;
   if (attachment.value.gid !== gid || attachment.value.parent?.gid !== taskId) {
@@ -73,6 +70,24 @@ export const planExistingInline = async (
       message: "--attachment-gid requires an Asana-hosted image",
     });
   }
+  return attachment;
+};
+
+export const planExistingInline = async (
+  token: string,
+  target: InlineTarget,
+  attachments: AttachmentGateway,
+  tasks: TaskGateway,
+): Promise<
+  Result<
+    | Readonly<{ status: "unchanged" }>
+    | Readonly<{ status: "inserted"; htmlNotes: string }>,
+    InlineError
+  >
+> => {
+  const { task_gid: taskId, attachment_gid: gid, inline } = target;
+  const attachment = await readInlineAttachment(token, target, attachments);
+  if (!attachment.ok) return attachment;
   const notes = await readTaskHtmlNotes(tasks, token, taskId);
   if (!notes.ok) return notes;
   const body = splitTaskHtmlNotes(notes.value);
