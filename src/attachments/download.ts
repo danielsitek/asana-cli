@@ -37,9 +37,7 @@ const safeName = (name: string): string => {
     : sanitized;
 };
 
-const downloadUrl = (
-  value: string | null,
-): Result<URL, AttachmentDownloadError> => {
+const downloadUrl = (value: string | null): Result<URL, TaskReadError> => {
   if (value === null)
     return err({
       kind: "api",
@@ -135,25 +133,27 @@ const fetchDownload = async (
   url: URL,
   fetchBinary: FetchAttachment,
   signal: AbortSignal | undefined,
-): Promise<Result<Response, AttachmentDownloadError>> => {
+  headers?: RequestInit["headers"],
+): Promise<Result<Response, TaskReadError>> => {
   try {
     // Signed URLs authorize the download; never forward the Asana bearer token.
     signal?.throwIfAborted();
     const response = await fetchBinary(url, {
       method: "GET",
       ...(signal === undefined ? {} : { signal }),
+      ...(headers === undefined ? {} : { headers }),
     });
     if (signal?.aborted) {
       void response.body?.cancel().catch(() => undefined);
       return err(downloadTimeout());
     }
-    return response.ok && response.body
-      ? ok(response)
-      : err({
-          kind: "api",
-          status: response.status,
-          message: `Attachment download failed (${response.status})`,
-        });
+    if (response.ok && response.body) return ok(response);
+    void response.body?.cancel().catch(() => undefined);
+    return err({
+      kind: "api",
+      status: response.status,
+      message: `Attachment download failed (${response.status})`,
+    });
   } catch {
     return err(
       signal?.aborted
@@ -161,6 +161,25 @@ const fetchDownload = async (
         : { kind: "network", message: "Unable to download attachment" },
     );
   }
+};
+
+export const readAttachmentContentType = async (
+  signedUrl: string | null,
+): Promise<Result<string, TaskReadError>> => {
+  const url = downloadUrl(signedUrl);
+  if (!url.ok) return url;
+  // The URL may be signed specifically for GET. Read headers without saving the file.
+  const response = await fetchDownload(
+    url.value,
+    fetch,
+    networkDeadlineSignal(),
+    {
+      Range: "bytes=0-0",
+    },
+  );
+  if (!response.ok) return response;
+  void response.value.body?.cancel().catch(() => undefined);
+  return ok(response.value.headers.get("content-type")?.toLowerCase() ?? "");
 };
 
 const saveDownload = async (

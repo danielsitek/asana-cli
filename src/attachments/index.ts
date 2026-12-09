@@ -24,6 +24,14 @@ export const DEFAULT_ATTACHMENT_FIELDS = [
 
 export type Attachment = Readonly<Record<string, unknown>>;
 
+type AttachmentDetail = Readonly<{
+  gid: string;
+  name: string;
+  download_url: string | null;
+  resource_subtype?: string;
+  parent?: Readonly<{ gid: string }> | null;
+}>;
+
 export type PreparedAttachmentList = ListBounds &
   Readonly<{
     taskId: string;
@@ -77,12 +85,7 @@ export interface AttachmentGateway {
   getAttachment(
     token: string,
     gid: string,
-  ): Promise<
-    Result<
-      Readonly<{ gid: string; name: string; download_url: string | null }>,
-      TaskReadError
-    >
-  >;
+  ): Promise<Result<AttachmentDetail, TaskReadError>>;
 }
 
 export const prepareAttachmentList = (

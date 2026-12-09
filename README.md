@@ -399,7 +399,23 @@ of the story stream and has no continuation.
 - Attachments on comments are not included.
 - `tasks attach <id> --file=<path> [--name=<name>]` uploads a readable file up to 100 MB. `--json` returns `gid`, `name`, `size`, and `content_type`.
 - Add `--inline` to append an image to the existing rich text description, or `--inline=prepend` to place it first. Inline accepts image MIME types only. The CLI reads the current `html_notes` and uploads before writing the updated description.
-- If upload succeeds but the description write fails, use `data.completed.upload.gid` from the partial JSON result to find the attachment. Check the task description before retrying. Repeating the upload creates a duplicate.
+- Use `tasks attach <id> --attachment-gid=<gid> --inline[=append|prepend]` to insert an existing Asana-hosted image. The CLI verifies that the attachment belongs to the task and checks its image content type before writing. This mode requires only the attachment GID.
+- Existing-attachment JSON returns `task_gid`, `attachment_gid`, `inline`, and `status` (`inserted` or `unchanged`). If the image is already embedded, the CLI leaves the description as it is. Add `--dry-run --json` to preview `would_insert` using read requests only.
+
+If an inline upload exits 1 or 130 with `data.completed.upload.gid` in the
+partial JSON result, use that GID to finish the insertion. For example, if
+task `123` received attachment `456`, run:
+
+```sh
+asana-cli tasks attach 123 --attachment-gid=456 --inline --json
+```
+
+Use the original `--inline=prepend` position if applicable. If the recovery
+command itself exits 1 or 130 during the inline write, the partial result
+keeps the GID in `data.completed.attachment.gid`. Inspect the current
+description with `asana-cli tasks get 123 --fields=html_notes --json` or
+repeat the GID-based command. Each invocation reads the current description
+and checks for the image before writing.
 
 ### `projects list`
 
@@ -702,8 +718,8 @@ Verify its effect before deciding whether to repeat it.
   `asana-cli tasks get <gid>` and apply only missing updates with
   `asana-cli tasks update <gid>`. Calling `tasks create` again can create a
   duplicate. If the GID is unknown, look for the task in its destination first.
-- For an inline attachment, inspect the task description and reuse the
-  confirmed attachment when completing the inline placement.
+- For an inline attachment, use the confirmed attachment GID to
+  [finish the inline insertion](#task-attachments).
 - For `config init --local`, inspect both `.gitignore` and the local config
   before rerunning. For skill updates or uninstall, inspect the installation or
   directory named in `meta.target`. Preserve unrelated files and keep foreign

@@ -23,6 +23,13 @@
         "files": ["src/asana/attachment-writes.test.ts"],
         "createdAt": "2026-11-04T08:03:47.092Z",
         "reason": "Asana rich-text API fixture requires img data-asana-gid, which resolves the attachment without src"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": ["src/asana/index.test.ts"],
+        "createdAt": "2026-12-09T14:31:02.945Z",
+        "reason": "Agent: mocked Asana rich-text fixtures use attachment GIDs without src and include a comment to test duplicate detection"
       }
     ]
   }

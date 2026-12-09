@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file. This project
 follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Insert an existing task image with `tasks attach --attachment-gid` and
+  `--inline`. Retrying after a partial upload or interrupted inline write
+  checks the task description for the image before writing.
+
 ## 0.15.0
 
 - Unify partial-write JSON on stdout and preserve write checkpoints on SIGINT.

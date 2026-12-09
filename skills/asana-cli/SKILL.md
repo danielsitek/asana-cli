@@ -58,7 +58,6 @@ Consult `asana-cli <group> <command> --help` for flags or `asana-cli capabilitie
 
 - For My Tasks sections and custom fields, verify the final assignee is the authenticated user. For a project custom field, verify the task belongs to the project and read its field settings. Use `custom_field.gid` for the field and an enabled option for an enum value. Aliases apply only to My Tasks.
 - To download a task attachment, use its GID with `attachments download`. Overwriting an existing file requires `--force`.
-- If an inline upload partially succeeds, inspect `data.completed.upload.gid` before retrying. Repeating the upload creates another attachment.
 
 ## Personal default assignee (`tasks create` only)
 
@@ -75,7 +74,7 @@ On exit 1, read the partial result from stdout and the diagnostic from stderr. I
 On Ctrl-C (SIGINT, exit 130), stdout may contain a partial result with `meta.error.code: "interrupted"` or the full result if the optional update check had already started. An unacknowledged write may have taken effect, even when stdout is empty. Verify its effect before repeating it.
 
 - For a confirmed task GID, run `tasks get <gid>` and use `meta.stages` to identify missing updates. Apply only those updates with `tasks update <gid>`. Replaying `tasks create` can duplicate the task. If the first write is unacknowledged and its GID is unknown, look for the task in its destination first.
-- For a confirmed attachment GID, inspect the task description and reuse the uploaded attachment when completing inline placement.
+- If an inline upload exits 1 or 130 with `data.completed.upload.gid`, recover using that GID. For task `123` and attachment `456`, run `asana-cli tasks attach 123 --attachment-gid=456 --inline --json`. Keep `--inline=prepend` if originally requested. Confirm that `capabilities tasks attach --json` lists `--attachment-gid` when using an older CLI. Recovery succeeds with `data.status` set to `inserted` or `unchanged`. If recovery reports a partial inline write, use `data.completed.attachment.gid` to repeat the GID-based command. It checks the current description on every invocation.
 - Before repeating local config or skill commands, inspect the confirmed paths and the target. Preserve unrelated files. Keep foreign or newer skill installations unless the user explicitly requests replacement.
 
 For an `outcome_unknown` error outside a partial result, read `hints` and `hint`. Verify the affected resource before repeating the write.
