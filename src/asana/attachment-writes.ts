@@ -74,12 +74,14 @@ export class AsanaAttachmentWriter implements AttachmentWriteGateway {
     token: string,
     taskId: string,
     htmlNotes: string,
-  ): Promise<Result<void, TaskReadError>> {
+  ): Promise<Result<void, TaskWriteError>> {
     const result = await this.#transport.request(
       token,
       `tasks/${taskId}`,
       {
         method: "PUT",
+        outcomeUnknownHint:
+          "Read the task description before retrying the inline insertion.",
         body: { data: { html_notes: htmlNotes } },
       },
       z.object({

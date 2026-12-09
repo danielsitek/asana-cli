@@ -3,8 +3,7 @@ import {
   selectAttachment,
   type AttachmentGateway,
 } from "../attachments/index.ts";
-import { type TaskReadError } from "../tasks/index.ts";
-import { err, ok, type Result } from "../shared/result.ts";
+import { err, ok } from "../shared/result.ts";
 import { type AsanaHttpTransport } from "./http-transport.ts";
 import { mapResourceError } from "./resource-errors.ts";
 
@@ -81,26 +80,32 @@ export async function getAttachment(
   transport: AsanaHttpTransport,
   token: string,
   gid: string,
-): Promise<
-  Result<
-    Readonly<{ gid: string; name: string; download_url: string | null }>,
-    TaskReadError
-  >
-> {
+): ReturnType<AttachmentGateway["getAttachment"]> {
   const result = await transport.request(
     token,
     `attachments/${gid}`,
     {
       method: "GET",
-      searchParams: { opt_fields: "gid,name,resource_subtype,download_url" },
+      searchParams: {
+        opt_fields: "gid,name,resource_subtype,download_url,parent.gid",
+      },
     },
     z.object({ data: attachmentSchema }),
   );
   if (!result.ok)
     return err(mapResourceError(result.error, "Attachment not found"));
+  const {
+    gid: foundGid,
+    name,
+    resource_subtype,
+    download_url,
+    parent,
+  } = result.value.data;
   return ok({
-    gid: result.value.data.gid,
-    name: result.value.data.name,
-    download_url: result.value.data.download_url ?? null,
+    gid: foundGid,
+    name,
+    resource_subtype,
+    download_url: download_url ?? null,
+    ...(parent === undefined ? {} : { parent }),
   });
 }

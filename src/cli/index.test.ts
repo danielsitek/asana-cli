@@ -257,7 +257,9 @@ describe("attachment commands", () => {
             code: "permission_denied",
             outcome: "failed",
             retryable: false,
-            hint: expect.stringContaining("reuse the uploaded attachment"),
+            hint: expect.stringContaining(
+              "--attachment-gid=7 --inline=prepend",
+            ),
           },
         },
       });
@@ -270,7 +272,7 @@ describe("attachment commands", () => {
       expect(human.stdout.trimStart().startsWith("{")).toBe(false);
       expect(human.stderr).toBe(
         "partial write: inline: Asana permission denied\n" +
-          "hint: Inspect the description with tasks get 42 --fields=html_notes and reuse the uploaded attachment.\n",
+          "hint: Verify with asana-cli tasks get 42 --fields=html_notes --json. To finish safely, run asana-cli tasks attach 42 --attachment-gid=7 --inline=prepend --json.\n",
       );
       expect(htmlWritten).toBe(
         '<body><img data-asana-gid="7"><p>Existing</p></body>',
@@ -1421,6 +1423,14 @@ describe("execute", () => {
     ]);
     expect(byPath.get("asana-cli tasks attach")).toMatchObject({
       exit_categories: { 1: "partial_result" },
+      options: {
+        local: expect.arrayContaining([
+          expect.objectContaining({
+            flags: ["--attachment-gid"],
+            value: "required",
+          }),
+        ]),
+      },
       markers: {
         transmits_local_files: { option: "--file", max_bytes: 100_000_000 },
       },

@@ -110,11 +110,55 @@ test.each(["POST", "PUT"])(
     } else {
       expect(partial(result)).toMatchObject({
         data: { completed: { upload: { gid: "7" } }, failed: "inline" },
-        meta: { target: { task_gid: "42" } },
+        meta: {
+          target: { task_gid: "42" },
+          error: {
+            hint: expect.stringContaining("--attachment-gid=7 --inline=append"),
+          },
+        },
       });
     }
   },
 );
+
+test("SIGINT during existing attachment insertion keeps the confirmed GID", async () => {
+  const result = await run(
+    await fixture(),
+    [
+      "tasks",
+      "attach",
+      "42",
+      "--attachment-gid=7",
+      "--inline=prepend",
+      "--json",
+    ],
+    `
+    globalThis.fetch = async (url, init) => {
+      if (init.method === "PUT") await interrupt();
+      if (init.method !== "GET") throw new Error("Unexpected request");
+      if (url.toString() === "https://example.com/image") {
+        return new Response("x", { headers: { "content-type": "image/png" } });
+      }
+      if (new URL(url).pathname.endsWith("/attachments/7")) {
+        return Response.json({ data: {
+          gid: "7", name: "image.png", resource_subtype: "asana",
+          parent: { gid: "42" }, download_url: "https://example.com/image",
+        } });
+      }
+      return Response.json({ data: { gid: "42", html_notes: "<body></body>" } });
+    };
+    `,
+  );
+  expect(partial(result)).toMatchObject({
+    data: { completed: { attachment: { gid: "7" } }, failed: "inline" },
+    meta: {
+      target: { task_gid: "42" },
+      error: {
+        hint: expect.stringContaining("--attachment-gid=7 --inline=prepend"),
+      },
+    },
+  });
+});
 
 const discovery = `
   const myTasks = (path) => {

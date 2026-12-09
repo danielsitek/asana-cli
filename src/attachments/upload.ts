@@ -32,7 +32,7 @@ export interface AttachmentWriteGateway {
     token: string,
     taskId: string,
     htmlNotes: string,
-  ): Promise<Result<void, TaskReadError>>;
+  ): Promise<Result<void, TaskWriteError>>;
 }
 
 export type AttachmentUploadError =
@@ -42,7 +42,7 @@ export type AttachmentUploadError =
   | Readonly<{
       kind: "partial";
       uploaded: UploadedAttachment;
-      failed: TaskReadError;
+      failed: TaskWriteError;
     }>;
 
 export type PreparedUpload = Readonly<{
@@ -53,9 +53,12 @@ export type PreparedUpload = Readonly<{
   inline?: "append" | "prepend";
 }>;
 
-const inlineMode = (
+export const inlineMode = (
   value: string | boolean | undefined,
-): Result<"append" | "prepend" | undefined, AttachmentUploadError> =>
+): Result<
+  "append" | "prepend" | undefined,
+  Readonly<{ kind: "invalid_usage"; message: string }>
+> =>
   value === undefined || value === false
     ? ok(undefined)
     : value === true || value === "append"

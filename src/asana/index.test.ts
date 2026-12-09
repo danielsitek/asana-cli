@@ -16,6 +16,237 @@ const serverFor = (
   return `http://127.0.0.1:${server.port}/api/1.0`;
 };
 
+describe("CLI existing inline attachment", () => {
+  const markup =
+    '<strong>Existing</strong><a href="https://example.com?a=1&amp;b=2">link</a>' +
+    "<!-- <img data-asana-gid='7'> --><img data-asana-gid='70'/>";
+  const image = '<img data-asana-gid="7">';
+  const args = ["tasks", "attach", "42", "--attachment-gid=7"];
+
+  const fixture = ({
+    parent = { gid: "42" },
+    subtype = "asana",
+    contentType = "image/png",
+    notes = `<body>${markup}</body>`,
+    loseResponse = false,
+  }: {
+    parent?: { gid: string } | null;
+    subtype?: string;
+    contentType?: string;
+    notes?: string;
+    loseResponse?: boolean;
+  } = {}) => {
+    const calls: string[] = [];
+    const writes: string[] = [];
+    const baseUrl = serverFor(async (request) => {
+      const url = new URL(request.url);
+      const path = url.pathname.replace("/api/1.0", "");
+      calls.push(`${request.method} ${path}`);
+      if (request.method === "GET" && path === "/attachments/7") {
+        expect(url.searchParams.get("opt_fields")).toContain("parent.gid");
+        return Response.json({
+          data: {
+            gid: "7",
+            name: "capture.png",
+            resource_subtype: subtype,
+            parent,
+            download_url: "https://example.com/signed-image",
+          },
+        });
+      }
+      if (request.method === "GET" && path === "/tasks/42") {
+        expect(url.searchParams.get("opt_fields")).toContain("html_notes");
+        return Response.json({ data: { gid: "42", html_notes: notes } });
+      }
+      if (request.method === "PUT" && path === "/tasks/42") {
+        const { data } = (await request.json()) as {
+          data: { html_notes: string };
+        };
+        notes = data.html_notes;
+        writes.push(notes);
+        return Response.json({ data: { gid: "42" } });
+      }
+      return new Response(null, { status: 400 });
+    });
+    const client = new AsanaHttpClient({ baseUrl });
+    const originalFetch = globalThis.fetch;
+    const mockedFetch = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(
+        async (
+          url: Parameters<typeof fetch>[0],
+          init?: Parameters<typeof fetch>[1],
+        ) => {
+          if (String(url) === "https://example.com/signed-image") {
+            calls.push("GET signed image");
+            expect(new Headers(init?.headers).get("authorization")).toBeNull();
+            expect(new Headers(init?.headers).get("range")).toBe("bytes=0-0");
+            return new Response("x", {
+              status: 206,
+              headers: { "content-type": contentType },
+            });
+          }
+          const response = await originalFetch(url, init);
+          if (loseResponse && init?.method === "PUT") {
+            await response.body?.cancel();
+            throw new Error("Connection lost after write");
+          }
+          return response;
+        },
+        { preconnect: originalFetch.preconnect },
+      ),
+    );
+    return {
+      calls,
+      writes,
+      run: async (...flags: string[]) => {
+        return execute([...args, ...flags, "--json"], {
+          environment: { ASANA_CLI_TOKEN: "test-token" },
+          identity: client,
+          taskReader: client,
+          attachmentReader: client,
+          attachmentWriter: new AsanaAttachmentWriter({ baseUrl }),
+        });
+      },
+      restore: () => mockedFetch.mockRestore(),
+    };
+  };
+
+  test.each([
+    ["--inline", `<body>${markup}${image}</body>`],
+    ["--inline=prepend", `<body>${image}${markup}</body>`],
+  ])(
+    "inserts with %s and preserves markup without uploading",
+    async (flag, expected) => {
+      const { run, calls, writes, restore } = fixture();
+      try {
+        const result = await run(flag);
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout).data).toMatchObject({
+          task_gid: "42",
+          attachment_gid: "7",
+          status: "inserted",
+        });
+        expect(writes).toEqual([expected]);
+        expect(calls).toEqual([
+          "GET /attachments/7",
+          "GET /tasks/42",
+          "GET signed image",
+          "PUT /tasks/42",
+        ]);
+      } finally {
+        restore();
+      }
+    },
+  );
+
+  test("skips an existing image with Asana attributes and single quotes", async () => {
+    const { run, calls, restore } = fixture({
+      notes: `<body>${markup}<img alt="a > b" data-asana-type="attachment" data-asana-gid='7' /></body>`,
+    });
+    try {
+      const result = await run("--inline");
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout).data.status).toBe("unchanged");
+      expect(calls).toEqual(["GET /attachments/7", "GET /tasks/42"]);
+      const preview = await run("--inline", "--dry-run");
+      expect(JSON.parse(preview.stdout).data.would_insert).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  test.each([
+    { parent: { gid: "99" } },
+    { parent: null },
+    { subtype: "external" },
+    { contentType: "application/pdf" },
+    { contentType: "" },
+  ])("rejects unverifiable ownership or image type (%j)", async (options) => {
+    const { run, calls, restore } = fixture(options);
+    try {
+      const result = await run("--inline");
+      expect(result.exitCode).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(JSON.parse(result.stderr).error.code).toBe("invalid_usage");
+      expect(calls.every((call) => call.startsWith("GET "))).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  test.each([
+    { flags: [] },
+    { flags: ["--inline", "--file=local.png"] },
+    { flags: ["--inline", "--name=file.png"] },
+    { flags: ["--inline=sideways"] },
+  ])("validates flags before requests (%j)", async ({ flags }) => {
+    const { run, calls, restore } = fixture();
+    try {
+      const result = await run(...flags);
+      expect(result.exitCode).toBe(2);
+      expect(calls).toEqual([]);
+    } finally {
+      restore();
+    }
+  });
+
+  test("dry run performs only reads and reports the intended insertion", async () => {
+    const { run, calls, restore } = fixture();
+    try {
+      const result = await run("--inline=prepend", "--dry-run");
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        data: {
+          task_gid: "42",
+          attachment_gid: "7",
+          inline: "prepend",
+          would_insert: true,
+        },
+        meta: { preview: true },
+      });
+      expect(calls).toEqual([
+        "GET /attachments/7",
+        "GET /tasks/42",
+        "GET signed image",
+      ]);
+    } finally {
+      restore();
+    }
+  });
+
+  test("re-reads after a lost write response and does not upload or write again", async () => {
+    const { run, calls, writes, restore } = fixture({ loseResponse: true });
+    try {
+      const failed = await run("--inline");
+      expect(failed.exitCode).toBe(1);
+      expect(JSON.parse(failed.stdout)).toMatchObject({
+        data: { completed: { attachment: { gid: "7" } }, failed: "inline" },
+        meta: {
+          error: {
+            code: "outcome_unknown",
+            outcome: "unknown",
+            hint: expect.stringContaining("--attachment-gid=7 --inline=append"),
+          },
+        },
+      });
+      const retry = await run("--inline");
+      expect(retry.exitCode).toBe(0);
+      expect(JSON.parse(retry.stdout).data.status).toBe("unchanged");
+      expect(writes).toEqual([`<body>${markup}${image}</body>`]);
+      expect(calls).toEqual([
+        "GET /attachments/7",
+        "GET /tasks/42",
+        "GET signed image",
+        "PUT /tasks/42",
+        "GET /attachments/7",
+        "GET /tasks/42",
+      ]);
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe("CLI task dry runs", () => {
   test.each([
     {
@@ -767,6 +998,7 @@ describe("AsanaHttpClient", () => {
           name: "image.png",
           resource_subtype: "asana",
           download_url: "https://example.com/signed",
+          parent: { gid: "42" },
         },
       });
     });
@@ -777,7 +1009,9 @@ describe("AsanaHttpClient", () => {
       value: {
         gid: "7",
         name: "image.png",
+        resource_subtype: "asana",
         download_url: "https://example.com/signed",
+        parent: { gid: "42" },
       },
     });
   });
