@@ -11,9 +11,12 @@ import {
 import {
   readTaskHtmlNotes,
   splitTaskHtmlNotes,
+  type TaskHtmlNotesBody,
 } from "../tasks/task-html-notes.ts";
 
 export const MAX_ATTACHMENT_BYTES = 100_000_000;
+
+export type InlinePosition = "append" | "prepend";
 
 export type UploadedAttachment = Readonly<{
   gid: string;
@@ -50,13 +53,13 @@ export type PreparedUpload = Readonly<{
   name: string;
   bytes: Uint8Array;
   contentType: string;
-  inline?: "append" | "prepend";
+  inline?: InlinePosition;
 }>;
 
 export const inlineMode = (
   value: string | boolean | undefined,
 ): Result<
-  "append" | "prepend" | undefined,
+  InlinePosition | undefined,
   Readonly<{ kind: "invalid_usage"; message: string }>
 > =>
   value === undefined || value === false
@@ -140,20 +143,27 @@ export const prepareAttachmentUpload = async (
   });
 };
 
+export const placeInlineImage = (
+  body: TaskHtmlNotesBody,
+  gid: string,
+  position: InlinePosition,
+): string => {
+  const { opening, content, closing } = body;
+  const image = `<img data-asana-gid="${gid}">`;
+  return (
+    opening +
+    (position === "prepend" ? image + content : content + image) +
+    closing
+  );
+};
+
 export const insertInlineImage = (
   htmlNotes: string,
-  attachmentGid: string,
-  position: "append" | "prepend",
+  gid: string,
+  position: InlinePosition,
 ): Result<string, TaskReadError> => {
   const body = splitTaskHtmlNotes(htmlNotes);
-  if (!body.ok) return body;
-  const { opening, content, closing } = body.value;
-  const image = `<img data-asana-gid="${attachmentGid}">`;
-  return ok(
-    opening +
-      (position === "prepend" ? image + content : content + image) +
-      closing,
-  );
+  return body.ok ? ok(placeInlineImage(body.value, gid, position)) : body;
 };
 
 const readInlineNotes = async (

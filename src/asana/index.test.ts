@@ -28,12 +28,14 @@ describe("CLI existing inline attachment", () => {
     subtype = "asana",
     contentType = "image/png",
     notes = `<body>${markup}</body>`,
+    notesAfterProbe,
     loseResponse = false,
   }: {
     parent?: { gid: string } | null;
     subtype?: string;
     contentType?: string;
     notes?: string;
+    notesAfterProbe?: string;
     loseResponse?: boolean;
   } = {}) => {
     const calls: string[] = [];
@@ -78,6 +80,7 @@ describe("CLI existing inline attachment", () => {
         ) => {
           if (String(url) === "https://example.com/signed-image") {
             calls.push("GET signed image");
+            if (notesAfterProbe !== undefined) notes = notesAfterProbe;
             expect(new Headers(init?.headers).get("authorization")).toBeNull();
             expect(new Headers(init?.headers).get("range")).toBe("bytes=0-0");
             return new Response("x", {
@@ -131,6 +134,7 @@ describe("CLI existing inline attachment", () => {
           "GET /attachments/7",
           "GET /tasks/42",
           "GET signed image",
+          "GET /tasks/42",
           "PUT /tasks/42",
         ]);
       } finally {
@@ -154,6 +158,30 @@ describe("CLI existing inline attachment", () => {
       restore();
     }
   });
+
+  test.each([
+    {
+      change: "<em>New edit</em>",
+      status: "inserted",
+      expected: [`<body>${markup}<em>New edit</em>${image}</body>`],
+    },
+    { change: image, status: "unchanged", expected: [] },
+  ])(
+    "preserves edits committed during image verification ($status)",
+    async ({ change, status, expected }) => {
+      const { run, writes, restore } = fixture({
+        notesAfterProbe: `<body>${markup}${change}</body>`,
+      });
+      try {
+        const result = await run("--inline");
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout).data.status).toBe(status);
+        expect(writes).toEqual([...expected]);
+      } finally {
+        restore();
+      }
+    },
+  );
 
   test.each([
     { parent: { gid: "99" } },
@@ -208,6 +236,7 @@ describe("CLI existing inline attachment", () => {
         "GET /attachments/7",
         "GET /tasks/42",
         "GET signed image",
+        "GET /tasks/42",
       ]);
     } finally {
       restore();
@@ -237,6 +266,7 @@ describe("CLI existing inline attachment", () => {
         "GET /attachments/7",
         "GET /tasks/42",
         "GET signed image",
+        "GET /tasks/42",
         "PUT /tasks/42",
         "GET /attachments/7",
         "GET /tasks/42",

@@ -8,6 +8,7 @@ import {
   previewAttachmentUpload,
 } from "../attachments/upload.ts";
 import {
+  executeExistingInline,
   planExistingInline,
   prepareExistingInline,
 } from "../attachments/inline.ts";
@@ -85,43 +86,50 @@ const runExistingInline = async (
   if (!attachmentReader || !taskReader)
     return internalError("Attachment and task readers are required");
   const target = prepared.value;
-  const plan = await planExistingInline(
-    token.value,
-    target,
-    attachmentReader,
-    taskReader,
-  );
-  if (!plan.ok) {
-    return plan.error.kind === "invalid_usage"
-      ? context.usageError(plan.error.message)
-      : asanaFailure(plan.error);
-  }
   const { json } = invocation;
   if (options.dryRun) {
+    const plan = await planExistingInline(
+      token.value,
+      target,
+      attachmentReader,
+      taskReader,
+    );
     return renderTaskPreview(
       json,
-      {
-        ok: true,
-        value: { ...target, would_insert: plan.value.status === "inserted" },
-      },
+      plan.ok
+        ? {
+            ok: true,
+            value: {
+              ...target,
+              would_insert: plan.value.status === "needs_insert",
+            },
+          }
+        : plan,
       context.usageError,
     );
   }
-  if (plan.value.status === "inserted") {
-    if (!attachmentWriter)
-      return internalError("Attachment writer is required");
-    const completed = { attachment: { gid } };
-    const hint = inlineRecoveryHint(target.task_gid, gid, target.inline);
-    context.onWriteProgress(completed, "inline", json, { target, hint });
-    const written = await attachmentWriter.setTaskHtmlNotes(
-      token.value,
-      target.task_gid,
-      plan.value.htmlNotes,
-    );
-    if (!written.ok)
-      return inlineFailure(completed, written.error, json, target, hint);
+  if (!attachmentWriter) return internalError("Attachment writer is required");
+  const completed = { attachment: { gid } };
+  const hint = inlineRecoveryHint(target.task_gid, gid, target.inline);
+  const result = await executeExistingInline(
+    token.value,
+    target,
+    {
+      attachments: attachmentReader,
+      tasks: taskReader,
+      writer: attachmentWriter,
+    },
+    () => context.onWriteProgress(completed, "inline", json, { target, hint }),
+  );
+  if (!result.ok) {
+    const error = result.error;
+    if (error.kind === "partial")
+      return inlineFailure(completed, error.failed, json, target, hint);
+    return error.kind === "invalid_usage"
+      ? context.usageError(error.message)
+      : asanaFailure(error);
   }
-  return attachSuccess({ ...target, status: plan.value.status }, json);
+  return attachSuccess({ ...target, status: result.value }, json);
 };
 
 const runLocalUpload = async (

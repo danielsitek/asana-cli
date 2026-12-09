@@ -13,12 +13,15 @@ export const readTaskHtmlNotes = async (
     : err({ kind: "invalid_response", message: "Task html_notes is missing" });
 };
 
+export type TaskHtmlNotesBody = Readonly<{
+  opening: string;
+  content: string;
+  closing: string;
+}>;
+
 export const splitTaskHtmlNotes = (
   htmlNotes: string,
-): Result<
-  Readonly<{ opening: string; content: string; closing: string }>,
-  TaskReadError
-> => {
+): Result<TaskHtmlNotesBody, TaskReadError> => {
   const html = htmlNotes === "" ? "<body></body>" : htmlNotes;
   const opening = /^<body(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>/.exec(
     html,
