@@ -187,7 +187,7 @@ export const prepareProjectList = (
   if (!/^\d+$/.test(workspaceGid)) {
     return err({
       kind: "invalid_usage",
-      message: "--workspace must be a digit-only GID",
+      message: "--workspace must be a workspace GID or Asana workspace URL",
     });
   }
   const bounded = prepareListBounds(options);

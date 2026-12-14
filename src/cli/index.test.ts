@@ -5099,7 +5099,7 @@ describe("tasks comment command", () => {
 
       expect(result.exitCode).toBe(2);
       expect(result.stderr).toContain(
-        "--reply-to requires a numeric story GID",
+        "--reply-to requires a story GID or Asana story URL",
       );
     },
   );

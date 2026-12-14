@@ -48,7 +48,7 @@ const parseCustomField = (
     input.startsWith("https://") ? "https://".length : 0,
   );
   if (delimiter <= 0) {
-    return err("--custom-field must use <field-gid|@alias>:<value>");
+    return err("--custom-field must use <field-gid|field-url|@alias>:<value>");
   }
   const field = parseResourceSelector(
     input.slice(0, delimiter),
@@ -199,7 +199,8 @@ const prepareAssignee = (
     ? ok({ mutation: { assignee }, resolveAssigneeMe: false })
     : err({
         kind: "invalid_usage",
-        message: "--assignee must be me, null, or a digit-only user GID",
+        message:
+          "--assignee must be me, null, a user GID, or an Asana user URL",
       });
 };
 
@@ -224,13 +225,13 @@ const preparePlacement = (
   if (options.section !== undefined && !/^\d+$/.test(options.section)) {
     return err({
       kind: "invalid_usage",
-      message: "--section must be a digit-only section GID",
+      message: "--section must be a section GID or Asana section URL",
     });
   }
   if (options.project !== undefined && !/^\d+$/.test(options.project)) {
     return err({
       kind: "invalid_usage",
-      message: "--project must be a digit-only project GID",
+      message: "--project must be a project GID or Asana project URL",
     });
   }
   if (options.section !== undefined && options.mySection !== undefined) {
@@ -377,7 +378,7 @@ const parseTaskCreationTarget = (
       ? ok({ kind: "project", projectGid: options.project })
       : err({
           kind: "invalid_usage",
-          message: "--project must be a digit-only project GID",
+          message: "--project must be a project GID or Asana project URL",
         });
   }
   return ok(

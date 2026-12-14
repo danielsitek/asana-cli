@@ -130,7 +130,7 @@ const prepareTaskListSource = (
       ? ok({ kind: "section", sectionGid: options.section })
       : err({
           kind: "invalid_usage",
-          message: "--section must be a digit-only GID",
+          message: "--section must be a section GID or Asana section URL",
         });
   }
   if (options.project !== undefined) {
@@ -138,7 +138,7 @@ const prepareTaskListSource = (
       ? ok({ kind: "project", projectGid: options.project })
       : err({
           kind: "invalid_usage",
-          message: "--project must be a digit-only GID",
+          message: "--project must be a project GID or Asana project URL",
         });
   }
   return prepareParentTaskListSource(options.parent);
@@ -152,7 +152,7 @@ const prepareTaskListAssignee = (
   if (/^\d+$/.test(input)) return ok({ kind: "gid", value: input });
   return err({
     kind: "invalid_usage",
-    message: "--assignee must be me or a digit-only user GID",
+    message: "--assignee must be me, a user GID, or an Asana user URL",
   });
 };
 
