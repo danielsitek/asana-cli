@@ -23,6 +23,7 @@ engines:
       - "src/my-tasks/index.test.ts"
       - "src/output/index.test.ts"
       - "src/projects/index.test.ts"
+      - "src/shared/resource-url.test.ts"
       - "src/skill/index.test.ts"
       - "src/tasks/index.test.ts"
       - "src/update/index.test.ts"
