@@ -906,6 +906,16 @@ describe("execute", () => {
     expect(updateHelp.stdout).toContain("Use --notes-file <path>");
   });
 
+  test("explains explicit null values when creating a task", async () => {
+    const help = await execute(["tasks", "create", "--help"], {
+      environment: {},
+      identity,
+    });
+    const text = help.stdout.replace(/\s+/g, " ");
+    expect(text).toContain("null for no due date");
+    expect(text).toContain("null for an empty field");
+  });
+
   test("shows applicable global options, argument forms and examples at each level", async () => {
     const deps = { environment: {}, identity };
     for (const path of [[], ["projects"], ["projects", "get"]]) {

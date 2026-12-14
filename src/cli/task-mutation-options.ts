@@ -25,7 +25,9 @@ export const withTaskMutationOptions = (command: Command): Command => {
     )
     .option(
       "--due-on <date>",
-      creating ? "set the due date to YYYY-MM-DD" : "set YYYY-MM-DD or null",
+      creating
+        ? "use YYYY-MM-DD for the due date or null for no due date"
+        : "set YYYY-MM-DD or null",
     )
     .option("--completed <boolean>", "set true or false")
     .option(
@@ -41,7 +43,7 @@ export const withTaskMutationOptions = (command: Command): Command => {
     .option(
       "--custom-field <field:value>",
       creating
-        ? "set a My Tasks field by GID, API URL or @alias; use a number, enabled enum option GID or exact name; repeatable"
+        ? "set a My Tasks field by GID, API URL or @alias; use a number, enabled enum option GID or exact name, or null for an empty field; repeatable"
         : "set a My Tasks field by GID, API URL or @alias, or a current project field by GID or API URL; use a number, enabled enum option GID or exact name, or null; repeatable",
       (value: string, previous: readonly string[] | undefined) => [
         ...(previous ?? []),
