@@ -13,6 +13,15 @@ const webPaths = {
 
 type Resource = keyof typeof webPaths | "tasks" | "custom_fields";
 
+const webResourceGid = (resource: Resource, url: URL): string | undefined => {
+  if (resource === "tasks" || resource === "custom_fields") return undefined;
+  if (resource === "attachments" && url.pathname === "/app/asana/-/get_asset") {
+    const gid = url.searchParams.get("asset_id") ?? "";
+    return /^\d+$/.test(gid) ? gid : undefined;
+  }
+  return webPaths[resource].exec(url.pathname)?.[1];
+};
+
 export const resourceIdentifier =
   (resource: Resource) =>
   (input: string): string => {
@@ -20,14 +29,6 @@ export const resourceIdentifier =
     const url = URL.parse(input);
     if (!url) return input;
     const api = /^\/api\/1\.0\/([a-z_]+)\/(\d+)\/?$/.exec(url.pathname);
-    if (api?.[1] === resource) return api[2]!;
-    if (resource === "tasks" || resource === "custom_fields") return input;
-    if (
-      resource === "attachments" &&
-      url.pathname === "/app/asana/-/get_asset"
-    ) {
-      const gid = url.searchParams.get("asset_id") ?? "";
-      return /^\d+$/.test(gid) ? gid : input;
-    }
-    return webPaths[resource].exec(url.pathname)?.[1] ?? input;
+    if (api) return api[1] === resource ? api[2]! : input;
+    return webResourceGid(resource, url) ?? input;
   };
