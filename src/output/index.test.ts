@@ -287,7 +287,7 @@ describe("workspace output", () => {
   });
 
   test("renderWorkspaceList explains an empty list", () => {
-    expect(renderWorkspaceList([])).toBe("No results found.\n");
+    expect(renderWorkspaceList([])).toBe("No results to display.\n");
   });
 });
 

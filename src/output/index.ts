@@ -219,7 +219,7 @@ const renderRecordTable = (
   records: readonly Record<string, unknown>[],
   fields: readonly string[],
 ): string => {
-  if (records.length === 0) return "No results found.\n";
+  if (records.length === 0) return "No results to display.\n";
   const rows = records.map((record) =>
     fields.map((field) => {
       const resolved = resolvePath(record, field.split("."));
