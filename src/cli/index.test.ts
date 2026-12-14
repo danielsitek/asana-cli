@@ -906,6 +906,35 @@ describe("execute", () => {
     expect(updateHelp.stdout).toContain("Use --notes-file <path>");
   });
 
+  test("shows applicable global options, argument forms and examples at each level", async () => {
+    const deps = { environment: {}, identity };
+    for (const path of [[], ["projects"], ["projects", "get"]]) {
+      const help = await execute([...path, "--help"], deps);
+      expect(help.stdout).toContain("Example:");
+      expect(help.stdout).toContain("--fields");
+      expect(help.stdout).toContain("--json");
+    }
+    const leaf = await execute(["projects", "get", "--help"], deps);
+    expect(leaf.stdout).toContain("project GID or Asana project URL");
+    const unsupported = await execute(["config", "show", "--help"], deps);
+    expect(unsupported.stdout).not.toContain("--fields");
+    for (const argv of [
+      ["tasks", "--json"],
+      ["--json", "config", "resolve"],
+    ]) {
+      const missing = await execute(argv, deps);
+      expect(missing).toMatchObject({ stdout: "", exitCode: 2 });
+      expect(JSON.parse(missing.stderr).error).toMatchObject({
+        code: "invalid_usage",
+        usage: expect.stringContaining(
+          argv.includes("tasks")
+            ? "asana-cli tasks"
+            : "asana-cli config resolve",
+        ),
+      });
+    }
+  });
+
   test("empty invocation returns top-level help without dependencies", async () => {
     const environment = new Proxy<Record<string, string | undefined>>(
       {},
@@ -1072,7 +1101,7 @@ describe("execute", () => {
       });
       expect(help.exitCode).toBe(0);
       expect(help.stdout).toMatch(/requires\s+--max/);
-      expect(help.stdout).toContain("alone does not return all");
+      expect(help.stdout).toMatch(/alone does not return\s+all/);
 
       const result = await execute(
         [...command, option, ...(value === undefined ? [] : [value]), "--json"],
@@ -1985,6 +2014,20 @@ describe("config commands", () => {
     );
 
     const human = await execute(["config", "show", "--sources"], dependencies);
+    expect(await execute(["config", "show", "--source"], dependencies)).toEqual(
+      human,
+    );
+    expect(
+      await execute(
+        ["config", "get", "workspace.gid", "--sources"],
+        dependencies,
+      ),
+    ).toEqual(
+      await execute(
+        ["config", "get", "workspace.gid", "--source"],
+        dependencies,
+      ),
+    );
     expect(human).toEqual({
       stdout:
         "network.concurrency: 4 [built-in]\n" +
@@ -5533,29 +5576,32 @@ describe("tasks list command", () => {
 describe("projects get command", () => {
   const identity = new InMemoryIdentity(ok({ gid: "123", name: "Ada" }));
 
-  test("reads a project with sensible defaults and renders details", async () => {
-    const reader = new InMemoryProjectDetailReader(
-      ok({ gid: "100", name: "Launch", archived: false }),
-    );
-    const result = await execute(["projects", "get", "100"], {
-      environment: { ASANA_CLI_TOKEN: "valid-token" },
-      identity,
-      projectDetailReader: reader,
-    });
+  test.each(["100", "https://app.asana.com/1/11/project/100/list"])(
+    "reads project %s with sensible defaults and renders details",
+    async (id) => {
+      const reader = new InMemoryProjectDetailReader(
+        ok({ gid: "100", name: "Launch", archived: false }),
+      );
+      const result = await execute(["projects", "get", id], {
+        environment: { ASANA_CLI_TOKEN: "valid-token" },
+        identity,
+        projectDetailReader: reader,
+      });
 
-    expect(result).toEqual({
-      stdout: "gid: 100\nname: Launch\narchived: false\n",
-      stderr: "",
-      exitCode: 0,
-    });
-    expect(reader.calls).toEqual([
-      {
-        token: "valid-token",
-        projectGid: "100",
-        fields: ["gid", "name", "archived"],
-      },
-    ]);
-  });
+      expect(result).toEqual({
+        stdout: "gid: 100\nname: Launch\narchived: false\n",
+        stderr: "",
+        exitCode: 0,
+      });
+      expect(reader.calls).toEqual([
+        {
+          token: "valid-token",
+          projectGid: "100",
+          fields: ["gid", "name", "archived"],
+        },
+      ]);
+    },
+  );
 
   test("passes custom fields and renders JSON", async () => {
     const reader = new InMemoryProjectDetailReader(

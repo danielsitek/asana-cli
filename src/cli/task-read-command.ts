@@ -60,6 +60,7 @@ export const registerTaskReadCommand = (context: TaskCommandContext): void => {
       );
     });
   withCommandCapabilities(command, {
+    example: "https://app.asana.com/1/100/task/123",
     operation: "read",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found"],

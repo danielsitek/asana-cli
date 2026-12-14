@@ -91,6 +91,7 @@ export const registerTaskCommentCommand = (
       },
     );
   withCommandCapabilities(command, {
+    example: '123 "Ready for review"',
     operation: "write",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found", "outcome_unknown"],

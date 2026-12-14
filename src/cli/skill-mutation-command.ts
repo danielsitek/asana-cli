@@ -32,6 +32,7 @@ export const configureSkillMutationCommand = (
   additionalAgents: readonly string[] = [],
 ): void => {
   withCommandCapabilities(command, {
+    example: "codex --local",
     operation: "local",
     requirements: { authentication: "never", configuration: "never" },
     errors: ["invalid_state"],

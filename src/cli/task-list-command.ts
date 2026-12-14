@@ -91,6 +91,7 @@ export const registerTaskListCommand = (context: TaskCommandContext): void => {
       context.complete(await runTaskList(context, options));
     });
   withCommandCapabilities(command, {
+    example: "--project 123",
     operation: "read",
     markers: { paginated: true },
     requirements: {

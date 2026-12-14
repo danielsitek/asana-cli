@@ -224,6 +224,7 @@ export const registerTaskUpdateCommand = (
       context.complete(await runSelectedUpdate(context, idArg, options)),
     );
   withCommandCapabilities(command, {
+    example: "123 --completed true --dry-run",
     operation: "write",
     requirements: {
       authentication: "required",

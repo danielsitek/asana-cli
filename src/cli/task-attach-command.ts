@@ -241,6 +241,7 @@ export const registerTaskAttachCommand = (
       context.complete(await runTaskAttach(context, id, options)),
     );
   withCommandCapabilities(command, {
+    example: "123 --file screenshot.png --dry-run",
     operation: "write",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found", "outcome_unknown"],

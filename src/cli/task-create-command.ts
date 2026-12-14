@@ -188,6 +188,7 @@ export const registerTaskCreateCommand = (
     ) => context.complete(await runTaskCreate(context, options)),
   );
   withCommandCapabilities(command, {
+    example: '--project 123 --name "Review proposal" --dry-run',
     operation: "write",
     requirements: {
       authentication: "required",

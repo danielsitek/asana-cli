@@ -35,6 +35,7 @@ export const registerSkillListCommand = (
       if (execution) context.complete(execution);
     });
   withCommandCapabilities(command, {
+    example: "--json",
     operation: "local",
     requirements: { authentication: "never", configuration: "never" },
   });

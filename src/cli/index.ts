@@ -71,7 +71,7 @@ const registerCommands = (
     requireToken: () => requireToken(dependencies),
     usageError,
   };
-  registerWhoamiCommand(authenticatedRegistration, version);
+  registerWhoamiCommand(authenticatedRegistration);
 
   const localContext = (
     json: boolean,
@@ -152,6 +152,7 @@ export const execute = async (
   const version = dependencies.version ?? packageVersion;
   const program = new Command()
     .name("asana-cli")
+    .description("Read and manage Asana tasks, projects, and workspaces.")
     .version(version, "-v, --version");
   const parser = createCliParser(program);
   let invoked = false;

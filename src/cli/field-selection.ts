@@ -13,5 +13,6 @@ const FIELD_SELECTING_COMMANDS = new Set([
 
 export const acceptsFieldsOptionAtPath = (commandPath: string): boolean =>
   commandPath === "root" ||
+  commandPath === "projects" ||
   commandPath === "tasks" ||
   FIELD_SELECTING_COMMANDS.has(commandPath);

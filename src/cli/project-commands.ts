@@ -265,6 +265,7 @@ const registerProjectGet = (
       registration.complete(await runProjectGet(idArg, registration));
     });
   withCommandCapabilities(command, {
+    example: "https://app.asana.com/1/100/project/123",
     operation: "read",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found"],
@@ -294,6 +295,7 @@ const registerProjectSections = (
       );
     });
   withCommandCapabilities(command, {
+    example: "123",
     operation: "read",
     markers: { paginated: true },
     requirements: { authentication: "required", configuration: "never" },
@@ -321,16 +323,13 @@ const registerProjectCustomFields = (
       "--all",
       "return all custom-field settings within the scan cap; requires --max",
     )
-    .addHelpText(
-      "after",
-      "\nGlobal options:\n  --json             output JSON\n  --fields <fields>  select explicit Asana fields",
-    )
     .action(async (idArg: string, options: ListOptions) => {
       registration.complete(
         await runProjectCustomFields(idArg, options, registration),
       );
     });
   withCommandCapabilities(command, {
+    example: "123",
     operation: "read",
     markers: { paginated: true },
     requirements: { authentication: "required", configuration: "never" },
@@ -363,6 +362,7 @@ const registerProjectList = (
       registration.complete(await runProjectList(options, registration));
     });
   withCommandCapabilities(command, {
+    example: "--workspace 100",
     operation: "read",
     markers: { paginated: true },
     requirements: {
@@ -381,6 +381,7 @@ export const registerProjectCommands = (
     .command("projects")
     .description("inspect projects");
   withCommandCapabilities(projects, {
+    example: "list --workspace 100",
     operation: "read",
     requirements: {
       authentication: "required",

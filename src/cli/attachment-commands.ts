@@ -28,6 +28,7 @@ export const registerAttachmentCommands = (
     .command("attachments")
     .description("download Asana attachments");
   withCommandCapabilities(attachments, {
+    example: "download 456 --out ./image.png",
     operation: "write",
     requirements: { authentication: "required", configuration: "never" },
   });
@@ -89,6 +90,7 @@ export const registerAttachmentCommands = (
       },
     );
   withCommandCapabilities(download, {
+    example: "456 --out ./image.png",
     operation: "write",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found", "already_exists"],
