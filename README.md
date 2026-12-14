@@ -292,8 +292,7 @@ also paste links from the Asana web app:
 | Attachment               | `https://app.asana.com/app/asana/-/get_asset?asset_id=789`                               |
 
 The `/1/` task URLs also accept trailing path segments and query parameters.
-On `tasks create` and `tasks update`, `--my-section` accepts a section GID,
-URL or `@<alias>`. On `tasks list` it takes an `@<alias>`.
+On `tasks create`, `tasks update`, and `tasks list`, `--my-section` accepts a section GID, URL, or `@<alias>`.
 
 See [Safety and mutation contract](#safety-and-mutation-contract) below for
 bounded-read caps, write-retry behavior, and partial-write reporting.
@@ -322,7 +321,7 @@ Both commands accept the same mutation flags:
 - `--assignee=me|<gid>|null`
 - `--due-on=<YYYY-MM-DD>|null`
 - `--completed=true|false`
-- `--my-section=<gid>|@<alias>` — place or move within My Tasks
+- `--my-section=<gid>|<url>|@<alias>` — place or move within My Tasks
 - `--section=<gid>` — place or move in any project section
 - `--custom-field=(<field-gid>|@<alias>):<value>` — repeatable, see
   [Custom fields](#custom-fields---custom-field) below
@@ -354,7 +353,7 @@ existing task does not require this assignee check.
 
 - Requires `--name` and at least one destination:
   - `--parent=<gid-or-url>` — subtask
-  - `--my-section=<gid>|@<alias>` — standalone My Tasks task (uses configured `workspace.gid`)
+  - `--my-section=<gid>|<url>|@<alias>` — standalone My Tasks task (uses configured `workspace.gid`)
   - `--section=<gid>` — standalone task in the section's inferred project
   - `--project=<gid>` — standalone project task
 - `--parent` and `--my-section` may be combined. `--section` is exclusive with
@@ -390,7 +389,7 @@ of the story stream and has no continuation.
 ### `tasks list`
 
 - Requires exactly one source:
-  - `--my-section=@<alias>` — a My Tasks section (live-validated the same way as `tasks update --my-section`)
+  - `--my-section=<gid>|<url>|@<alias>` — a My Tasks section (live-validated the same way as `tasks update --my-section`)
   - `--section=<gid>` — any section
   - `--project=<gid>` — a project
   - `--parent=<gid-or-url>` — a task's direct subtasks
@@ -480,7 +479,7 @@ asana-cli tasks update 1219742046666668 \
 - `tasks create`/`tasks update` always include `gid` in the response, even if `--fields` omits it.
 - `--json` and `--fields` may appear before or after the subcommand.
 - On success, `--json` prints one compact, minified line: `{"data":...,"meta":...}`.
-- A command group without a subcommand prints that group's help to stdout and exits 0.
+- In human mode, a group without a subcommand prints help to stdout and exits 0. With `--json`, it reports `invalid_usage` on stderr and exits 2.
 - Without `--json`, errors print a human-readable `error: …` message to stderr. Syntax errors and `invalid_usage` errors also print the relevant command help and exit 2.
 - With `--json`, errors on exits 2–6 print one compact `{"error":{"code":"...","message":"..."}}` line to stderr and leave stdout empty.
 - Partial writes (exit 1) report their results on **stdout** in both modes. See [Safety and mutation contract](#safety-and-mutation-contract).
