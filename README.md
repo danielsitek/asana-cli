@@ -27,32 +27,40 @@ to `/usr/local/bin` when writable; otherwise it uses `$HOME/.local/bin`.
 
 ### Direct archive (macOS, Linux, WSL2)
 
-Download the archive for your platform from the release assets, verify its
-checksum, then install the binary:
+Choose a tag from [GitHub Releases](https://github.com/danielsitek/asana-cli/releases)
+and a target for your platform.
 
-| Platform              | Architecture   | Archive                                       |
-| --------------------- | -------------- | --------------------------------------------- |
-| macOS (Apple Silicon) | arm64          | `asana-cli-v0.14.0-darwin-arm64.tar.gz`       |
-| macOS (Intel)         | x64            | `asana-cli-v0.14.0-darwin-x64.tar.gz`         |
-| Linux / WSL2 (x86_64) | x64 (baseline) | `asana-cli-v0.14.0-linux-x64-baseline.tar.gz` |
-| Linux / WSL2 (arm64)  | arm64          | `asana-cli-v0.14.0-linux-arm64.tar.gz`        |
+| Platform              | Target               |
+| --------------------- | -------------------- |
+| macOS (Apple Silicon) | `darwin-arm64`       |
+| macOS (Intel)         | `darwin-x64`         |
+| Linux / WSL2 (x86_64) | `linux-x64-baseline` |
+| Linux / WSL2 (arm64)  | `linux-arm64`        |
+
+Set `tag` and `target` below, then run the commands in an empty directory.
 
 ```sh
-curl -LO https://github.com/danielsitek/asana-cli/releases/download/v0.14.0/asana-cli-v0.14.0-<target>.tar.gz
-curl -LO https://github.com/danielsitek/asana-cli/releases/download/v0.14.0/SHA256SUMS
-
-# Linux / WSL2: verify the checksum before installing
-grep " asana-cli-v0.14.0-<target>.tar.gz$" SHA256SUMS | sha256sum -c -
-
-# macOS: use the system-provided checksum utility instead
-grep " asana-cli-v0.14.0-<target>.tar.gz$" SHA256SUMS | shasum -a 256 -c -
-
-tar -xzf asana-cli-v0.14.0-<target>.tar.gz
-sudo install -m 0755 asana-cli /usr/local/bin/asana-cli
+(
+  set -e
+  tag='vX.Y.Z'
+  target=darwin-arm64
+  archive="asana-cli-${tag}-${target}.tar.gz"
+  url="https://github.com/danielsitek/asana-cli/releases/download/${tag}"
+  curl -fLO "${url}/${archive}"
+  curl -fLO "${url}/SHA256SUMS"
+  awk -v file="$archive" '$2 == file { print; n++ } END { exit (n != 1) }' \
+    SHA256SUMS > archive.sha256
+  case "$(uname -s)" in
+    Darwin) shasum -a 256 -c archive.sha256 ;;
+    Linux)  sha256sum -c archive.sha256 ;;
+    *) exit 1 ;;
+  esac
+  tar -xzf "$archive" asana-cli
+  sudo install -m 0755 asana-cli /usr/local/bin/asana-cli
+)
 ```
 
-Replace `<target>` with the value from the table above (e.g. `darwin-arm64`).
-To upgrade, repeat these steps with the newer archive.
+To upgrade, repeat these steps with the newer release tag.
 
 When stderr is an interactive terminal, the CLI checks GitHub Releases at
 most once every 24 hours after eligible commands and prints a notice when an

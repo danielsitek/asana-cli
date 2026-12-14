@@ -6,9 +6,10 @@ Spans two repos: `asana-cli` (this repo) and `danielsitek/homebrew-tap`.
 
 1. `git checkout main && git fetch --verbose && git pull origin main`, then
    `git checkout -b release/X.Y.Z`.
-2. Set the release version in `package.json` and update the README install
-   examples and table. If the skill requires a contract first shipped in this
-   release, align its minimum version and capability check.
+2. Set `version` in `package.json`, the single source for the CLI release
+   version. The build reads it and release CI checks the tag against it.
+   Update the bundled skill's minimum version and capability check only when
+   its workflows start requiring a newer CLI contract.
 3. Add or complete the release entry in `CHANGELOG.md` using
    `git log vPREV..HEAD --oneline --no-merges`.
 4. `bun run check` — must pass before committing.
