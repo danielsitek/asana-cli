@@ -38,10 +38,26 @@ Spans two repos: `asana-cli` (this repo) and `danielsitek/homebrew-tap`.
    gh api repos/danielsitek/asana-cli/releases --jq \
      '.[] | select(.tag_name=="vX.Y.Z") | .id'
    ```
-10. Write release notes matching prior releases' format (see e.g. `v0.2.0`):
-    `## What's new` (bullets from the CHANGELOG entry), `## Install` (brew +
-    skill install commands), and a `**Full changelog:**` compare link
-    (`.../compare/vPREV...vX.Y.Z`). Then publish and mark latest in one call:
+10. Write release notes with `## What's new` (bullets from the CHANGELOG entry),
+    `## Install`, and a `**Full changelog:**` compare link
+    (`.../compare/vPREV...vX.Y.Z`). Use the following install section so the
+    skill matches the installed CLI even when `main` requires a newer version.
+
+    ````md
+    ## Install
+
+    ```sh
+    brew install danielsitek/homebrew-tap/asana-cli
+    ```
+
+    Install the bundled AI agent skill for your user account across all projects.
+
+    ```sh
+    asana-cli skill install universal
+    ```
+    ````
+
+    Then publish and mark latest in one call:
     ```sh
     gh api repos/danielsitek/asana-cli/releases/<id> -X PATCH \
       -f body="<release notes>" -f draft=false -f make_latest=true
