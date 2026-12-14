@@ -90,6 +90,7 @@ export const registerTaskCommentsCommand = (
       context.complete(await runTaskComments(context, idArg, options));
     });
   withCommandCapabilities(command, {
+    example: "123 --max 50 --latest 3",
     operation: "read",
     markers: { paginated: true },
     requirements: { authentication: "required", configuration: "never" },

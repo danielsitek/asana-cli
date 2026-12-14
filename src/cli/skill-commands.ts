@@ -21,6 +21,7 @@ export const registerSkillCommands = (
     .command("skill")
     .description("manage the bundled asana-cli agent skill");
   withCommandCapabilities(skill, {
+    example: "list",
     operation: "mixed",
     requirements: { authentication: "never", configuration: "never" },
   });

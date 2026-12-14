@@ -18,6 +18,7 @@ export const registerTaskCommands = ({
 }: TaskCommandRegistration): void => {
   const tasks = program.command("tasks").description("manage tasks");
   withCommandCapabilities(tasks, {
+    example: "get 123",
     operation: "mixed",
     requirements: {
       authentication: "required",

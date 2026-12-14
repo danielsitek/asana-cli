@@ -62,6 +62,7 @@ export const registerTaskAttachmentsCommand = (
       });
     });
   withCommandCapabilities(command, {
+    example: "123",
     operation: "read",
     markers: { paginated: true },
     requirements: { authentication: "required", configuration: "never" },

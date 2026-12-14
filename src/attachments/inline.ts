@@ -36,7 +36,10 @@ export const prepareExistingInline = (
 ): Result<InlineTarget, string> => {
   const task = parseTaskId(id);
   if (!task.ok) return task;
-  if (!/^\d+$/.test(gid)) return err("Invalid attachment GID");
+  if (!/^\d+$/.test(gid))
+    return err(
+      "Invalid attachment identifier. Use an attachment GID or Asana attachment URL.",
+    );
   const mode = inlineMode(position);
   if (!mode.ok) return err(mode.error.message);
   if (mode.value === undefined)

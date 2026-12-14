@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { ASANA_ERROR_CODES, asanaFailure, commandError } from "./errors.ts";
 import { Option, type Command, type OutputConfiguration } from "commander";
 
@@ -258,12 +259,13 @@ const registerProjectGet = (
 ): Command => {
   const command = projects
     .command("get")
-    .argument(PROJECT_ID_ARGUMENT, "project GID")
+    .argument(PROJECT_ID_ARGUMENT, "project GID or Asana project URL")
     .description("read a project's details")
     .action(async (idArg: string) => {
       registration.complete(await runProjectGet(idArg, registration));
     });
   withCommandCapabilities(command, {
+    example: "https://app.asana.com/1/100/project/123",
     operation: "read",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found"],
@@ -277,7 +279,7 @@ const registerProjectSections = (
 ): Command => {
   const command = projects
     .command("sections")
-    .argument(PROJECT_ID_ARGUMENT, "project GID")
+    .argument(PROJECT_ID_ARGUMENT, "project GID or Asana project URL")
     .description("list a project's sections")
     .addOption(
       new Option(
@@ -293,6 +295,7 @@ const registerProjectSections = (
       );
     });
   withCommandCapabilities(command, {
+    example: "123",
     operation: "read",
     markers: { paginated: true },
     requirements: { authentication: "required", configuration: "never" },
@@ -307,7 +310,7 @@ const registerProjectCustomFields = (
 ): Command => {
   const command = projects
     .command("custom-fields")
-    .argument(PROJECT_ID_ARGUMENT, "project GID")
+    .argument(PROJECT_ID_ARGUMENT, "project GID or Asana project URL")
     .description("list a project's custom-field settings")
     .addOption(
       new Option(
@@ -320,16 +323,13 @@ const registerProjectCustomFields = (
       "--all",
       "return all custom-field settings within the scan cap; requires --max",
     )
-    .addHelpText(
-      "after",
-      "\nGlobal options:\n  --json             output JSON\n  --fields <fields>  select explicit Asana fields",
-    )
     .action(async (idArg: string, options: ListOptions) => {
       registration.complete(
         await runProjectCustomFields(idArg, options, registration),
       );
     });
   withCommandCapabilities(command, {
+    example: "123",
     operation: "read",
     markers: { paginated: true },
     requirements: { authentication: "required", configuration: "never" },
@@ -345,7 +345,11 @@ const registerProjectList = (
   const command = projects
     .command("list")
     .description("list projects visible in a workspace")
-    .addOption(new Option("--workspace <gid>", "workspace GID"))
+    .addOption(
+      new Option("--workspace <gid>", "workspace GID or URL").argParser(
+        resourceIdentifier("workspaces"),
+      ),
+    )
     .addOption(
       new Option(
         "--max <n>",
@@ -358,6 +362,7 @@ const registerProjectList = (
       registration.complete(await runProjectList(options, registration));
     });
   withCommandCapabilities(command, {
+    example: "--workspace 100",
     operation: "read",
     markers: { paginated: true },
     requirements: {
@@ -376,6 +381,7 @@ export const registerProjectCommands = (
     .command("projects")
     .description("inspect projects");
   withCommandCapabilities(projects, {
+    example: "list --workspace 100",
     operation: "read",
     requirements: {
       authentication: "required",

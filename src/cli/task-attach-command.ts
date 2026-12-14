@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { partialWrite } from "./partial-write.ts";
 import { writeFailureOutcome } from "../identity/index.ts";
 import { ASANA_ERROR_CODES, asanaFailure } from "./errors.ts";
@@ -224,7 +225,8 @@ export const registerTaskAttachCommand = (
     .option("--file <path>", "local file to upload")
     .option(
       "--attachment-gid <gid>",
-      "existing task attachment (requires --inline)",
+      "existing task attachment GID or URL (requires --inline)",
+      resourceIdentifier("attachments"),
     )
     .option(
       "--dry-run",
@@ -239,6 +241,7 @@ export const registerTaskAttachCommand = (
       context.complete(await runTaskAttach(context, id, options)),
     );
   withCommandCapabilities(command, {
+    example: "123 --file screenshot.png --dry-run",
     operation: "write",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found", "outcome_unknown"],

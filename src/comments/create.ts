@@ -80,7 +80,7 @@ export const prepareTaskCommentCreate = (
   if (options.replyTo !== undefined && !/^\d+$/.test(options.replyTo)) {
     return err({
       kind: "invalid_usage",
-      message: "--reply-to requires a numeric story GID",
+      message: "--reply-to requires a story GID or Asana story URL",
     });
   }
 

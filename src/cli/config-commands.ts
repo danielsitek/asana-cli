@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { partialWrite } from "./partial-write.ts";
 import { ASANA_ERROR_CODES, asanaFailure, commandError } from "./errors.ts";
 import type { Command } from "commander";
@@ -210,7 +211,11 @@ const registerConfigInit = (
     .description("initialize configuration")
     .option("--shared", "initialize shared repository configuration")
     .option("--local", "initialize local repository configuration")
-    .option("--workspace <gid>", "Asana workspace GID")
+    .option(
+      "--workspace <gid>",
+      "Asana workspace GID or URL",
+      resourceIdentifier("workspaces"),
+    )
     .option(
       "--write-gitignore",
       "automatically ignore the local configuration file",
@@ -219,6 +224,7 @@ const registerConfigInit = (
       runConfigInit(options, registration),
     );
   withCommandCapabilities(command, {
+    example: "--shared --workspace 100",
     operation: "write",
     requirements: {
       authentication: "conditional",
@@ -264,6 +270,7 @@ const registerConfigResolve = (
     .command("resolve")
     .description("resolve configuration resources");
   withCommandCapabilities(resolve, {
+    example: "my-tasks",
     operation: "write",
     requirements: { authentication: "required", configuration: "required" },
   });
@@ -272,6 +279,7 @@ const registerConfigResolve = (
     .description("resolve My Tasks configuration")
     .action(() => runConfigResolve(registration));
   withCommandCapabilities(command, {
+    example: "",
     operation: "write",
     requirements: { authentication: "required", configuration: "required" },
     errors: [...ASANA_ERROR_CODES, "configuration"],
@@ -281,7 +289,7 @@ const registerConfigResolve = (
 
 const runConfigGet = async (
   key: string,
-  options: Readonly<{ source?: boolean }>,
+  options: Readonly<{ sources?: boolean }>,
   registration: ConfigCommandRegistration,
 ): Promise<void> => {
   const invocation = registration.beginCommand();
@@ -300,8 +308,8 @@ const runConfigGet = async (
   registration.complete({
     stdout: renderConfigValue(
       found.value.value,
-      options.source ? found.value.source : undefined,
-      options.source ? found.value.sources : {},
+      options.sources ? found.value.source : undefined,
+      options.sources ? found.value.sources : {},
       invocation.json,
     ),
     stderr: "",
@@ -317,11 +325,12 @@ const registerConfigGet = (
     .command("get")
     .description("read an effective configuration value")
     .argument("<key>", "dotted configuration key")
-    .option("--source", "include the winning source")
-    .action((key: string, options: Readonly<{ source?: boolean }>) =>
+    .option("--source, --sources", "include the winning source")
+    .action((key: string, options: Readonly<{ sources?: boolean }>) =>
       runConfigGet(key, options, registration),
     );
   withCommandCapabilities(command, {
+    example: "workspace.gid --sources",
     operation: "read",
     requirements: { authentication: "never", configuration: "required" },
     errors: ["configuration"],
@@ -385,6 +394,7 @@ const registerConfigSet = (
       ) => runConfigSet(key, value, options, registration),
     );
   withCommandCapabilities(command, {
+    example: "defaultAssignee me --local",
     operation: "write",
     requirements: { authentication: "never", configuration: "required" },
     errors: ["configuration"],
@@ -422,11 +432,12 @@ const registerConfigShow = (
   const command = config
     .command("show")
     .description("show effective configuration")
-    .option("--sources", "include the winning source for every value")
+    .option("--source, --sources", "include the winning source for every value")
     .action((options: Readonly<{ sources?: boolean }>) =>
       runConfigShow(options, registration),
     );
   withCommandCapabilities(command, {
+    example: "--sources",
     operation: "read",
     requirements: { authentication: "never", configuration: "required" },
     errors: ["configuration"],
@@ -440,6 +451,7 @@ export const registerConfigCommands = (
     .command("config")
     .description("manage layered configuration");
   withCommandCapabilities(config, {
+    example: "show --sources",
     operation: "mixed",
     requirements: {
       authentication: "conditional",

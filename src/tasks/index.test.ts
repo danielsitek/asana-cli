@@ -360,22 +360,22 @@ describe("task update workflow", () => {
     [
       "an invalid assignee",
       { assignee: "ada@example.com" },
-      "--assignee must be me, null, or a digit-only user GID",
+      "--assignee must be me, null, a user GID, or an Asana user URL",
     ],
     [
       "an invalid My Tasks selector",
       { mySection: "triage" },
-      "--my-section must use a digit-only GID or @alias",
+      "--my-section must use a GID, Asana URL, or @alias",
     ],
     [
       "an invalid section",
       { section: "triage" },
-      "--section must be a digit-only section GID",
+      "--section must be a section GID or Asana section URL",
     ],
     [
       "an invalid project",
       { project: "roadmap" },
-      "--project must be a digit-only project GID",
+      "--project must be a project GID or Asana project URL",
     ],
     [
       "a duplicate custom field",
@@ -1668,7 +1668,7 @@ describe("prepareTaskListRead", () => {
   });
 
   test.each([
-    ["raw My Tasks section", { mySection: "300" }],
+    ["invalid My Tasks section", { mySection: "invalid" }],
     ["empty My Tasks alias", { mySection: "@" }],
     ["non-digit section GID", { section: "abc" }],
     ["non-digit project GID", { project: "abc" }],
@@ -1690,13 +1690,13 @@ describe("prepareTaskListRead", () => {
       "source before assignee",
       { section: "invalid", assignee: "invalid" },
       undefined,
-      "--section must be a digit-only GID",
+      "--section must be a section GID or Asana section URL",
     ],
     [
       "assignee before completed",
       { section: "1", assignee: "invalid", completed: "invalid" },
       undefined,
-      "--assignee must be me or a digit-only user GID",
+      "--assignee must be me, a user GID, or an Asana user URL",
     ],
     [
       "completed before bounds",

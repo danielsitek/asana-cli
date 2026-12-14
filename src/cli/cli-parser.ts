@@ -1,5 +1,6 @@
 import {
   CommanderError,
+  Help,
   type Command,
   type OutputConfiguration,
 } from "commander";
@@ -8,6 +9,7 @@ import { withNetworkDeadline } from "../shared/network-deadline.ts";
 import { formatCommandResult } from "./command-output.ts";
 import type { Execution } from "./contracts.ts";
 import { usageError } from "./errors.ts";
+import { exampleHelp, internalCommandPath } from "./capabilities.ts";
 import { acceptsFieldsOptionAtPath } from "./field-selection.ts";
 
 type Invocation = { command: Command; json: boolean };
@@ -85,9 +87,7 @@ const validateFieldsOption = (
 ): void => {
   if (program.opts<{ fields?: string }>().fields === undefined) return;
 
-  const path = [actionCommand.parent?.name(), actionCommand.name()]
-    .filter((part): part is string => part !== undefined)
-    .join("/");
+  const path = internalCommandPath(actionCommand);
   if (!acceptsFieldsOptionAtPath(path)) {
     throw new CommanderError(
       2,
@@ -102,7 +102,29 @@ const configureParser = (
   outputConfiguration: OutputConfiguration,
   output: ParserOutput,
 ): void => {
-  command.exitOverride();
+  command.exitOverride((error) => {
+    output.failedCommand = command;
+    throw error;
+  });
+  command.configureHelp({
+    showGlobalOptions: true,
+    formatHelp(command, helper) {
+      return (
+        Help.prototype.formatHelp.call(this, command, helper) +
+        exampleHelp(command) +
+        "\n"
+      );
+    },
+    visibleGlobalOptions(command) {
+      return Help.prototype.visibleGlobalOptions
+        .call(this, command)
+        .filter(
+          (option) =>
+            option.long !== "--fields" ||
+            acceptsFieldsOptionAtPath(internalCommandPath(command)),
+        );
+    },
+  });
   command.configureOutput({
     ...outputConfiguration,
     outputError: (str, write) => {
@@ -128,6 +150,13 @@ const formatParserError = (
     case "commander.version":
       return { stdout: output.stdout, stderr: "", exitCode: 0 };
     case "commander.help":
+      if (output.stderr && output.failedCommand.optsWithGlobals().json) {
+        return formatCommandResult(
+          usageError("A subcommand is required"),
+          true,
+          output.failedCommand,
+        );
+      }
       return {
         stdout: output.stdout || output.stderr,
         stderr: "",

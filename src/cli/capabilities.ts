@@ -33,6 +33,7 @@ type CapabilityMarkers = Readonly<{
 }>;
 
 type CommandCapabilityMetadata = Readonly<{
+  example: string;
   operation: CapabilityOperation;
   requirements: Readonly<{
     authentication: CapabilityRequirement;
@@ -133,7 +134,18 @@ const rootCommand = (command: Command): Command => {
 export const commandPath = (command: Command): string =>
   [rootCommand(command).name(), ...commandPathParts(command)].join(" ");
 
-const internalCommandPath = (command: Command): string =>
+export const exampleHelp = (command: Command): string => {
+  const path = commandPath(command);
+  const argumentsExample =
+    metadataByCommand.get(command)?.example ?? "tasks get 123 --json";
+  const example = [path, argumentsExample].filter(Boolean).join(" ");
+  const hint = command.commands.length
+    ? `\n\nRun ${path} <command> --help for command details.`
+    : "";
+  return `\nExample:\n  ${example}${hint}`;
+};
+
+export const internalCommandPath = (command: Command): string =>
   commandPathParts(command).join("/");
 
 const compareText = (left: string, right: string): number =>

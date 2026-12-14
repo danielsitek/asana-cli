@@ -100,7 +100,11 @@ export const prepareAttachmentDownload = async (
   force: boolean,
 ): Promise<Result<DownloadTarget, AttachmentDownloadError>> => {
   if (!/^\d+$/.test(gid))
-    return err({ kind: "invalid_usage", message: "Invalid attachment GID" });
+    return err({
+      kind: "invalid_usage",
+      message:
+        "Invalid attachment identifier. Use an attachment GID or Asana attachment URL.",
+    });
   if (out.trim() === "" || out.includes("\0"))
     return err({
       kind: "invalid_usage",

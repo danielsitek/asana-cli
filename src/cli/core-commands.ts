@@ -32,16 +32,13 @@ type AuthenticatedRegistration = CommandRegistration &
     requireToken: () => Result<string, CommandResult>;
   }>;
 
-export const registerWhoamiCommand = (
-  {
-    program,
-    beginCommand,
-    complete,
-    dependencies,
-    requireToken,
-  }: AuthenticatedRegistration,
-  version: string,
-): void => {
+export const registerWhoamiCommand = ({
+  program,
+  beginCommand,
+  complete,
+  dependencies,
+  requireToken,
+}: AuthenticatedRegistration): void => {
   const whoami = program
     .command("whoami")
     .description("show the authenticated Asana user")
@@ -65,11 +62,11 @@ export const registerWhoamiCommand = (
       });
     });
   withCommandCapabilities(whoami, {
+    example: "--json",
     operation: "read",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES],
   });
-  whoami.version(version, "-v, --version");
 };
 
 export const registerWorkspaceCommands = ({
@@ -83,6 +80,7 @@ export const registerWorkspaceCommands = ({
     .command("workspaces")
     .description("inspect workspaces");
   withCommandCapabilities(workspaces, {
+    example: "list",
     operation: "read",
     requirements: { authentication: "required", configuration: "never" },
   });
@@ -120,6 +118,7 @@ export const registerWorkspaceCommands = ({
       });
     });
   withCommandCapabilities(workspacesList, {
+    example: "--json",
     operation: "read",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES],
@@ -152,6 +151,7 @@ export const registerCompletionCommand = ({
       });
     });
   withCommandCapabilities(completion, {
+    example: "zsh",
     operation: "local",
     requirements: { authentication: "never", configuration: "never" },
     argumentChoices: { shell: COMPLETION_SHELLS },
@@ -189,6 +189,7 @@ export const registerCapabilitiesCommand = (
       );
     });
   withCommandCapabilities(capabilities, {
+    example: "tasks get --json",
     operation: "local",
     requirements: { authentication: "never", configuration: "never" },
     options: { json: { required: true } },

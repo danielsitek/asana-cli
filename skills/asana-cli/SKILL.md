@@ -52,7 +52,7 @@ Task arguments (including `--parent`) accept a digit-only GID or one of these UR
 - `https://app.asana.com/1/<workspace>/task/<task>`
 - `https://app.asana.com/1/<workspace>/project/<project>/task/<task>`
 
-The `/1/` forms also accept trailing path segments, query parameters, and fragments. Resource arguments labeled `<gid>` require digit-only GIDs.
+The `/1/` forms also accept trailing path segments, query parameters, and fragments. Resource selectors accept numeric GIDs and typed Asana API resource URLs. Project arguments and `--project` also accept Asana project web URLs.
 
 Consult `asana-cli <group> <command> --help` for flags or `asana-cli capabilities --json` for the installed command contract. Scope the lookup to a group or command, for example `asana-cli capabilities tasks attach --json`. Check its markers for pagination, file transfers, overwrites, and partial results.
 
@@ -67,7 +67,7 @@ Consult `asana-cli <group> <command> --help` for flags or `asana-cli capabilitie
 
 With `--json`, successful reads and writes print a single compact, minified `{"data":...,"meta":...}` line to stdout. Diagnostics never go to stdout on success.
 
-A command group without a subcommand prints help to stdout and exits 0. Without `--json`, errors print an `error: …` message to stderr. Syntax errors and `invalid_usage` errors also print command help and exit 2. With `--json`, errors on exits 2–6 print one compact JSON line to stderr and leave stdout empty. Read `error.code`, `error.message`, and `error.retryable`. Use `usage` and `allowed_values` to correct invalid input. Read `hints`, `details.status`, and `details.message` when present. `capabilities --json` lists `error_codes` for each command and maps codes to exit status and retryability in `data.errors`.
+In human mode, a group without a subcommand prints help to stdout and exits 0. With `--json`, it reports `invalid_usage` on stderr and exits 2. Without `--json`, errors print an `error: …` message to stderr. Syntax errors and `invalid_usage` errors also print command help and exit 2. With `--json`, errors on exits 2–6 print one compact JSON line to stderr and leave stdout empty. Read `error.code`, `error.message`, and `error.retryable`. Use `usage` and `allowed_values` to correct invalid input. Read `hints`, `details.status`, and `details.message` when present. `capabilities --json` lists `error_codes` for each command and maps codes to exit status and retryability in `data.errors`.
 
 On exit 1, read the partial result from stdout and the diagnostic from stderr. In JSON, check `meta.partial`, keep `data.completed`, and inspect the stage named by `data.failed`. Read `meta.error.code`, `outcome` (`failed`, `unknown`, or `not_run`), and `hint`, plus `meta.target` when present. The whole partial command has `meta.error.retryable: false`.
 

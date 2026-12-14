@@ -13,7 +13,11 @@ import type {
   TaskParentUpdateOptions,
   TaskUpdateOptions,
 } from "./index.ts";
-import { parseTaskId, prepareSelectedFields } from "./task-input.ts";
+import {
+  parseResourceSelector,
+  parseTaskId,
+  prepareSelectedFields,
+} from "./task-input.ts";
 import {
   assembleParsedTaskCreate,
   finalizeExplicitTaskCreate,
@@ -36,23 +40,15 @@ const hasTaskMutation = (
         : options[key] !== undefined),
   );
 
-const parseResourceSelector = (
-  input: string,
-  flag: string,
-): Result<ResourceSelector, string> => {
-  if (/^\d+$/.test(input)) return ok({ kind: "gid", value: input });
-  if (input.startsWith("@") && input.length > 1) {
-    return ok({ kind: "alias", value: input.slice(1) });
-  }
-  return err(`${flag} must use a digit-only GID or @alias`);
-};
-
 const parseCustomField = (
   input: string,
 ): Result<PreparedCustomField, string> => {
-  const delimiter = input.indexOf(":");
+  const delimiter = input.indexOf(
+    ":",
+    input.startsWith("https://") ? "https://".length : 0,
+  );
   if (delimiter <= 0) {
-    return err("--custom-field must use <field-gid|@alias>:<value>");
+    return err("--custom-field must use <field-gid|field-url|@alias>:<value>");
   }
   const field = parseResourceSelector(
     input.slice(0, delimiter),
@@ -203,7 +199,8 @@ const prepareAssignee = (
     ? ok({ mutation: { assignee }, resolveAssigneeMe: false })
     : err({
         kind: "invalid_usage",
-        message: "--assignee must be me, null, or a digit-only user GID",
+        message:
+          "--assignee must be me, null, a user GID, or an Asana user URL",
       });
 };
 
@@ -228,13 +225,13 @@ const preparePlacement = (
   if (options.section !== undefined && !/^\d+$/.test(options.section)) {
     return err({
       kind: "invalid_usage",
-      message: "--section must be a digit-only section GID",
+      message: "--section must be a section GID or Asana section URL",
     });
   }
   if (options.project !== undefined && !/^\d+$/.test(options.project)) {
     return err({
       kind: "invalid_usage",
-      message: "--project must be a digit-only project GID",
+      message: "--project must be a project GID or Asana project URL",
     });
   }
   if (options.section !== undefined && options.mySection !== undefined) {
@@ -381,7 +378,7 @@ const parseTaskCreationTarget = (
       ? ok({ kind: "project", projectGid: options.project })
       : err({
           kind: "invalid_usage",
-          message: "--project must be a digit-only project GID",
+          message: "--project must be a project GID or Asana project URL",
         });
   }
   return ok(

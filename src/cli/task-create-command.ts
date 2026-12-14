@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { partialWrite } from "./partial-write.ts";
 import { ASANA_ERROR_CODES } from "./errors.ts";
 import { resolveConfig } from "../config/index.ts";
@@ -171,11 +172,15 @@ export const registerTaskCreateCommand = (
     context.tasks
       .command("create")
       .usage(
-        "--name <name> [options] (--parent <id> | --project <gid> | --section <gid> | --my-section <alias>)",
+        "--name <name> [options] (--parent <id> | --project <gid> | --section <gid> | --my-section <section>)",
       )
       .description("create a task or subtask")
       .option("--parent <id>", "parent task GID or URL")
-      .option("--project <gid>", "destination project GID"),
+      .option(
+        "--project <gid>",
+        "destination project GID or URL",
+        resourceIdentifier("projects"),
+      ),
   ).action(
     async (
       options: TaskMutationCliOptions &
@@ -183,6 +188,7 @@ export const registerTaskCreateCommand = (
     ) => context.complete(await runTaskCreate(context, options)),
   );
   withCommandCapabilities(command, {
+    example: '--project 123 --name "Review proposal" --dry-run',
     operation: "write",
     requirements: {
       authentication: "required",

@@ -906,6 +906,45 @@ describe("execute", () => {
     expect(updateHelp.stdout).toContain("Use --notes-file <path>");
   });
 
+  test("explains explicit null values when creating a task", async () => {
+    const help = await execute(["tasks", "create", "--help"], {
+      environment: {},
+      identity,
+    });
+    const text = help.stdout.replace(/\s+/g, " ");
+    expect(text).toContain("null for no due date");
+    expect(text).toContain("null for an empty field");
+  });
+
+  test("shows applicable global options, argument forms and examples at each level", async () => {
+    const deps = { environment: {}, identity };
+    for (const path of [[], ["projects"], ["projects", "get"]]) {
+      const help = await execute([...path, "--help"], deps);
+      expect(help.stdout).toContain("Example:");
+      expect(help.stdout).toContain("--fields");
+      expect(help.stdout).toContain("--json");
+    }
+    const leaf = await execute(["projects", "get", "--help"], deps);
+    expect(leaf.stdout).toContain("project GID or Asana project URL");
+    const unsupported = await execute(["config", "show", "--help"], deps);
+    expect(unsupported.stdout).not.toContain("--fields");
+    for (const argv of [
+      ["tasks", "--json"],
+      ["--json", "config", "resolve"],
+    ]) {
+      const missing = await execute(argv, deps);
+      expect(missing).toMatchObject({ stdout: "", exitCode: 2 });
+      expect(JSON.parse(missing.stderr).error).toMatchObject({
+        code: "invalid_usage",
+        usage: expect.stringContaining(
+          argv.includes("tasks")
+            ? "asana-cli tasks"
+            : "asana-cli config resolve",
+        ),
+      });
+    }
+  });
+
   test("empty invocation returns top-level help without dependencies", async () => {
     const environment = new Proxy<Record<string, string | undefined>>(
       {},
@@ -1072,7 +1111,7 @@ describe("execute", () => {
       });
       expect(help.exitCode).toBe(0);
       expect(help.stdout).toMatch(/requires\s+--max/);
-      expect(help.stdout).toContain("alone does not return all");
+      expect(help.stdout).toMatch(/alone does not return\s+all/);
 
       const result = await execute(
         [...command, option, ...(value === undefined ? [] : [value]), "--json"],
@@ -1985,6 +2024,20 @@ describe("config commands", () => {
     );
 
     const human = await execute(["config", "show", "--sources"], dependencies);
+    expect(await execute(["config", "show", "--source"], dependencies)).toEqual(
+      human,
+    );
+    expect(
+      await execute(
+        ["config", "get", "workspace.gid", "--sources"],
+        dependencies,
+      ),
+    ).toEqual(
+      await execute(
+        ["config", "get", "workspace.gid", "--source"],
+        dependencies,
+      ),
+    );
     expect(human).toEqual({
       stdout:
         "network.concurrency: 4 [built-in]\n" +
@@ -5046,7 +5099,7 @@ describe("tasks comment command", () => {
 
       expect(result.exitCode).toBe(2);
       expect(result.stderr).toContain(
-        "--reply-to requires a numeric story GID",
+        "--reply-to requires a story GID or Asana story URL",
       );
     },
   );
@@ -5376,7 +5429,7 @@ describe("tasks list command", () => {
     expect(noSource).toEqual({
       stdout: "",
       stderr:
-        '{"error":{"code":"invalid_usage","message":"Exactly one of --my-section, --section, --project, or --parent is required","retryable":false,"usage":"asana-cli tasks list (--my-section <alias> | --section <gid> | --project <gid> | --parent <id>) [options]"}}\n',
+        '{"error":{"code":"invalid_usage","message":"Exactly one of --my-section, --section, --project, or --parent is required","retryable":false,"usage":"asana-cli tasks list (--my-section <section> | --section <gid> | --project <gid> | --parent <id>) [options]"}}\n',
       exitCode: 2,
     });
 
@@ -5455,7 +5508,11 @@ describe("tasks list command", () => {
     );
   });
 
-  test("resolves a My Tasks section by alias via live discovery", async () => {
+  test.each([
+    "@in_review",
+    "300",
+    "https://app.asana.com/api/1.0/sections/300",
+  ])("resolves My Tasks selector %s via live discovery", async (selector) => {
     const root = await mkdtemp(join(tmpdir(), "asana-cli-list-"));
     temporaryDirectories.push(root);
     await mkdir(join(root, ".git"));
@@ -5470,22 +5527,19 @@ describe("tasks list command", () => {
       }),
     );
     const reader = new InMemoryTaskListReader(ok({ tasks: [] }));
-    const result = await execute(
-      ["tasks", "list", "--my-section", "@in_review"],
-      {
-        environment: { ASANA_CLI_TOKEN: "secret" },
-        identity,
-        taskListReader: reader,
-        myTaskSectionsDiscovery: new InMemoryDiscovery(
-          ok({
-            userTaskListGid: "200",
-            sections: [{ gid: "300", name: "In Review" }],
-            customFields: [],
-          }),
-        ),
-        configuration: { cwd: root, home: join(root, "home"), environment: {} },
-      },
-    );
+    const result = await execute(["tasks", "list", "--my-section", selector], {
+      environment: { ASANA_CLI_TOKEN: "secret" },
+      identity,
+      taskListReader: reader,
+      myTaskSectionsDiscovery: new InMemoryDiscovery(
+        ok({
+          userTaskListGid: "200",
+          sections: [{ gid: "300", name: "In Review" }],
+          customFields: [],
+        }),
+      ),
+      configuration: { cwd: root, home: join(root, "home"), environment: {} },
+    });
     expect(result.exitCode).toBe(0);
     expect(reader.calls[0]).toEqual({
       kind: "section",
@@ -5533,29 +5587,32 @@ describe("tasks list command", () => {
 describe("projects get command", () => {
   const identity = new InMemoryIdentity(ok({ gid: "123", name: "Ada" }));
 
-  test("reads a project with sensible defaults and renders details", async () => {
-    const reader = new InMemoryProjectDetailReader(
-      ok({ gid: "100", name: "Launch", archived: false }),
-    );
-    const result = await execute(["projects", "get", "100"], {
-      environment: { ASANA_CLI_TOKEN: "valid-token" },
-      identity,
-      projectDetailReader: reader,
-    });
+  test.each(["100", "https://app.asana.com/1/11/project/100/list"])(
+    "reads project %s with sensible defaults and renders details",
+    async (id) => {
+      const reader = new InMemoryProjectDetailReader(
+        ok({ gid: "100", name: "Launch", archived: false }),
+      );
+      const result = await execute(["projects", "get", id], {
+        environment: { ASANA_CLI_TOKEN: "valid-token" },
+        identity,
+        projectDetailReader: reader,
+      });
 
-    expect(result).toEqual({
-      stdout: "gid: 100\nname: Launch\narchived: false\n",
-      stderr: "",
-      exitCode: 0,
-    });
-    expect(reader.calls).toEqual([
-      {
-        token: "valid-token",
-        projectGid: "100",
-        fields: ["gid", "name", "archived"],
-      },
-    ]);
-  });
+      expect(result).toEqual({
+        stdout: "gid: 100\nname: Launch\narchived: false\n",
+        stderr: "",
+        exitCode: 0,
+      });
+      expect(reader.calls).toEqual([
+        {
+          token: "valid-token",
+          projectGid: "100",
+          fields: ["gid", "name", "archived"],
+        },
+      ]);
+    },
+  );
 
   test("passes custom fields and renders JSON", async () => {
     const reader = new InMemoryProjectDetailReader(

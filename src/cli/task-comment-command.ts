@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { ASANA_ERROR_CODES, asanaFailure } from "./errors.ts";
 import {
   executeTaskCommentCreate,
@@ -74,7 +75,8 @@ export const registerTaskCommentCommand = (
     .option("--file <path>", "read comment text from a file or stdin with -")
     .option(
       "--reply-to <story-gid>",
-      "reply to a top-level comment on this task",
+      "reply to a top-level comment by story GID or URL",
+      resourceIdentifier("stories"),
     )
     .addHelpText("after", shellTextSafetyHelp("--file <path>"))
     .action(
@@ -89,6 +91,7 @@ export const registerTaskCommentCommand = (
       },
     );
   withCommandCapabilities(command, {
+    example: '123 "Ready for review"',
     operation: "write",
     requirements: { authentication: "required", configuration: "never" },
     errors: [...ASANA_ERROR_CODES, "not_found", "outcome_unknown"],

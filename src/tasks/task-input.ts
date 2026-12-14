@@ -1,10 +1,12 @@
+import type { ResourceSelector } from "./index.ts";
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { describeInput } from "../shared/input-diagnostic.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 
 const DIGIT_ONLY_TASK_GID = /^\d+$/;
 const LEGACY_TASK_URL = /^https:\/\/app\.asana\.com\/0\/(\d+)\/(\d+)(?:\/f)?$/;
 const CURRENT_TASK_URL =
-  /^https:\/\/app\.asana\.com\/1\/\d+\/(?:project\/\d+\/)?task\/(\d+)(?:\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/;
+  /^https:\/\/app\.asana\.com\/1\/\d+\/(?:(?:project\/\d+|home)\/)?task\/(\d+)(?:\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/;
 
 const parseLegacyTaskUrl = (input: string): string | undefined =>
   LEGACY_TASK_URL.exec(input)?.[2];
@@ -13,8 +15,9 @@ const parseCurrentTaskUrl = (input: string): string | undefined =>
   CURRENT_TASK_URL.exec(input)?.[1];
 
 export const parseTaskId = (input: string): Result<string, string> => {
-  if (DIGIT_ONLY_TASK_GID.test(input)) {
-    return ok(input);
+  const gid = resourceIdentifier("tasks")(input);
+  if (DIGIT_ONLY_TASK_GID.test(gid)) {
+    return ok(gid);
   }
   const urlTaskId = parseLegacyTaskUrl(input) ?? parseCurrentTaskUrl(input);
   return urlTaskId === undefined
@@ -22,6 +25,20 @@ export const parseTaskId = (input: string): Result<string, string> => {
         `Invalid task identifier ${describeInput(input.split(/[?#]/, 1)[0] ?? input)}. Use a task GID or Asana task URL.`,
       )
     : ok(urlTaskId);
+};
+
+export const parseResourceSelector = (
+  input: string,
+  flag: "--custom-field" | "--my-section",
+): Result<ResourceSelector, string> => {
+  const gid = resourceIdentifier(
+    flag === "--my-section" ? "sections" : "custom_fields",
+  )(input);
+  if (/^\d+$/.test(gid)) return ok({ kind: "gid", value: gid });
+  if (input.startsWith("@") && input.length > 1) {
+    return ok({ kind: "alias", value: input.slice(1) });
+  }
+  return err(`${flag} must use a GID, Asana URL, or @alias`);
 };
 
 export const validateFieldList = (

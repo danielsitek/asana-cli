@@ -286,8 +286,8 @@ describe("workspace output", () => {
     );
   });
 
-  test("renderWorkspaceList renders a header-only table for an empty list", () => {
-    expect(renderWorkspaceList([])).toBe("gid  name\n");
+  test("renderWorkspaceList explains an empty list", () => {
+    expect(renderWorkspaceList([])).toBe("No results to display.\n");
   });
 });
 

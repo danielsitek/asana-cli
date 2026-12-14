@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { ASANA_ERROR_CODES } from "./errors.ts";
 import {
   executeTaskParentUpdate,
@@ -211,7 +212,8 @@ export const registerTaskUpdateCommand = (
     )
     .option(
       "--project <gid>",
-      "add to a project by GID; exclusive with other flags",
+      "add to a project by GID or URL; exclusive with other flags",
+      resourceIdentifier("projects"),
     )
     .option(
       "--parent <id>",
@@ -222,6 +224,7 @@ export const registerTaskUpdateCommand = (
       context.complete(await runSelectedUpdate(context, idArg, options)),
     );
   withCommandCapabilities(command, {
+    example: "123 --completed true --dry-run",
     operation: "write",
     requirements: {
       authentication: "required",
