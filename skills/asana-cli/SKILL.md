@@ -52,7 +52,7 @@ Task arguments (including `--parent`) accept a digit-only GID or one of these UR
 - `https://app.asana.com/1/<workspace>/task/<task>`
 - `https://app.asana.com/1/<workspace>/project/<project>/task/<task>`
 
-The `/1/` forms also accept trailing path segments, query parameters, and fragments. Resource arguments labeled `<gid>` require digit-only GIDs.
+The `/1/` forms also accept trailing path segments, query parameters, and fragments. Resource selectors accept numeric GIDs and typed Asana API resource URLs. Project arguments and `--project` also accept Asana project web URLs.
 
 Consult `asana-cli <group> <command> --help` for flags or `asana-cli capabilities --json` for the installed command contract. Scope the lookup to a group or command, for example `asana-cli capabilities tasks attach --json`. Check its markers for pagination, file transfers, overwrites, and partial results.
 

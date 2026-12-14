@@ -274,17 +274,26 @@ asana-cli tasks create \
 
 ## Command reference
 
-A task `<id>` (positional, and `--parent`) accepts a digit-only GID or one of
-these Asana task URLs:
+Run `asana-cli <command> --help` for the command's arguments, applicable
+global options and a working example. A group such as `asana-cli projects`
+shows its subcommands. With `--json`, omitting the subcommand returns
+`invalid_usage` on stderr (exit 2).
 
-- `https://app.asana.com/0/<project>/<task>[/f]`
-- `https://app.asana.com/1/<workspace>/project/<project>/task/<task>`
-- `https://app.asana.com/1/<workspace>/task/<task>`
+Resource selectors accept a numeric GID or an Asana API resource URL such as
+`https://app.asana.com/api/1.0/sections/123`. For tasks and projects you can
+also paste links from the Asana web app:
 
-The `/1` forms also accept trailing path segments and query parameters. Other
-URL shapes fail with exit 2. `--section` and `--project` accept only digit-only
-GIDs. `--my-section` accepts a digit-only GID or `@<alias>` on `tasks create`
-and `tasks update`; on `tasks list` it accepts only `@<alias>`.
+| Resource                 | Example web URL                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Task                     | `https://app.asana.com/0/100/456/f` or `https://app.asana.com/1/11/project/100/task/456` |
+| Task outside a project   | `https://app.asana.com/1/11/task/456`                                                    |
+| Project                  | `https://app.asana.com/0/100/list` or `https://app.asana.com/1/11/project/100`           |
+| Comment for `--reply-to` | `https://app.asana.com/1/11/project/100/task/456/comment/789`                            |
+| Attachment               | `https://app.asana.com/app/asana/-/get_asset?asset_id=789`                               |
+
+The `/1/` task URLs also accept trailing path segments and query parameters.
+On `tasks create` and `tasks update`, `--my-section` accepts a section GID,
+URL or `@<alias>`. On `tasks list` it takes an `@<alias>`.
 
 See [Safety and mutation contract](#safety-and-mutation-contract) below for
 bounded-read caps, write-retry behavior, and partial-write reporting.
@@ -424,7 +433,7 @@ and checks for the image before writing.
 
 ### `projects get`
 
-- Reads one project by digit-only GID.
+- Reads one project by GID or Asana project URL.
 - Default fields: `gid,name,archived`; use `--fields=<comma-separated>` to select others.
 
 ### `projects sections`
