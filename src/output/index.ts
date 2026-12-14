@@ -255,20 +255,7 @@ export const renderTaskList = (
 
 export const renderWorkspaceList = (
   workspaces: readonly Readonly<{ gid: string; name: string }>[],
-): string => {
-  if (workspaces.length === 0) return "No results found.\n";
-  const fields = ["gid", "name"] as const;
-  const rows = workspaces.map((workspace) => [workspace.gid, workspace.name]);
-  const widths = columnWidths(fields, rows);
-  const header = renderTableHeader(fields, widths);
-  const body = rows.map((row) =>
-    row
-      .map((cell, index) => cell.padEnd(requireAt(widths, index)))
-      .join("  ")
-      .trimEnd(),
-  );
-  return [header, ...body].join("\n") + "\n";
-};
+): string => renderRecordTable(workspaces, ["gid", "name"]);
 
 export const renderProjectList = renderWorkspaceList;
 
