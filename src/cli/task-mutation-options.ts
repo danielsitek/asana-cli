@@ -33,7 +33,6 @@ export const withTaskMutationOptions = (command: Command): Command => {
     .option(
       "--my-section <section>",
       "choose a My Tasks section by GID, URL, or @alias",
-      resourceIdentifier("sections"),
     )
     .option(
       "--section <gid>",

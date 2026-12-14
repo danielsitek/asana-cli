@@ -172,7 +172,7 @@ export const registerTaskCreateCommand = (
     context.tasks
       .command("create")
       .usage(
-        "--name <name> [options] (--parent <id> | --project <gid> | --section <gid> | --my-section <alias>)",
+        "--name <name> [options] (--parent <id> | --project <gid> | --section <gid> | --my-section <section>)",
       )
       .description("create a task or subtask")
       .option("--parent <id>", "parent task GID or URL")

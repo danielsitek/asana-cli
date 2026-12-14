@@ -1,4 +1,3 @@
-import { resourceIdentifier } from "../shared/resource-url.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import type {
   PreparedCustomField,
@@ -14,7 +13,11 @@ import type {
   TaskParentUpdateOptions,
   TaskUpdateOptions,
 } from "./index.ts";
-import { parseTaskId, prepareSelectedFields } from "./task-input.ts";
+import {
+  parseResourceSelector,
+  parseTaskId,
+  prepareSelectedFields,
+} from "./task-input.ts";
 import {
   assembleParsedTaskCreate,
   finalizeExplicitTaskCreate,
@@ -37,17 +40,6 @@ const hasTaskMutation = (
         : options[key] !== undefined),
   );
 
-const parseResourceSelector = (
-  input: string,
-  flag: string,
-): Result<ResourceSelector, string> => {
-  if (/^\d+$/.test(input)) return ok({ kind: "gid", value: input });
-  if (input.startsWith("@") && input.length > 1) {
-    return ok({ kind: "alias", value: input.slice(1) });
-  }
-  return err(`${flag} must use a digit-only GID or @alias`);
-};
-
 const parseCustomField = (
   input: string,
 ): Result<PreparedCustomField, string> => {
@@ -59,7 +51,7 @@ const parseCustomField = (
     return err("--custom-field must use <field-gid|@alias>:<value>");
   }
   const field = parseResourceSelector(
-    resourceIdentifier("custom_fields")(input.slice(0, delimiter)),
+    input.slice(0, delimiter),
     "--custom-field",
   );
   if (!field.ok) return field;

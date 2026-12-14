@@ -5,7 +5,11 @@ import {
 } from "../pagination/index.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import type { ResourceSelector } from "./index.ts";
-import { parseTaskId, prepareSelectedFields } from "./task-input.ts";
+import {
+  parseResourceSelector,
+  parseTaskId,
+  prepareSelectedFields,
+} from "./task-input.ts";
 
 type TaskListPreparationError = Readonly<{
   kind: "invalid_usage";
@@ -84,16 +88,10 @@ export const DEFAULT_TASK_LIST_FIELDS = [
 const prepareMySectionTaskListSource = (
   input: string,
 ): Result<TaskListSource, TaskListPreparationError> => {
-  if (!input.startsWith("@") || input.length <= 1) {
-    return err({
-      kind: "invalid_usage",
-      message: "--my-section must use an @alias",
-    });
-  }
-  return ok({
-    kind: "my_section",
-    selector: { kind: "alias", value: input.slice(1) },
-  });
+  const selector = parseResourceSelector(input, "--my-section");
+  return selector.ok
+    ? ok({ kind: "my_section", selector: selector.value })
+    : err({ kind: "invalid_usage", message: selector.error });
 };
 
 const prepareParentTaskListSource = (

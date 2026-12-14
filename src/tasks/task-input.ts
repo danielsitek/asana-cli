@@ -1,3 +1,4 @@
+import type { ResourceSelector } from "./index.ts";
 import { resourceIdentifier } from "../shared/resource-url.ts";
 import { describeInput } from "../shared/input-diagnostic.ts";
 import { err, ok, type Result } from "../shared/result.ts";
@@ -24,6 +25,20 @@ export const parseTaskId = (input: string): Result<string, string> => {
         `Invalid task identifier ${describeInput(input.split(/[?#]/, 1)[0] ?? input)}. Use a task GID or Asana task URL.`,
       )
     : ok(urlTaskId);
+};
+
+export const parseResourceSelector = (
+  input: string,
+  flag: "--custom-field" | "--my-section",
+): Result<ResourceSelector, string> => {
+  const gid = resourceIdentifier(
+    flag === "--my-section" ? "sections" : "custom_fields",
+  )(input);
+  if (/^\d+$/.test(gid)) return ok({ kind: "gid", value: gid });
+  if (input.startsWith("@") && input.length > 1) {
+    return ok({ kind: "alias", value: input.slice(1) });
+  }
+  return err(`${flag} must use a GID, Asana URL, or @alias`);
 };
 
 export const validateFieldList = (

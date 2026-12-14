@@ -5429,7 +5429,7 @@ describe("tasks list command", () => {
     expect(noSource).toEqual({
       stdout: "",
       stderr:
-        '{"error":{"code":"invalid_usage","message":"Exactly one of --my-section, --section, --project, or --parent is required","retryable":false,"usage":"asana-cli tasks list (--my-section <alias> | --section <gid> | --project <gid> | --parent <id>) [options]"}}\n',
+        '{"error":{"code":"invalid_usage","message":"Exactly one of --my-section, --section, --project, or --parent is required","retryable":false,"usage":"asana-cli tasks list (--my-section <section> | --section <gid> | --project <gid> | --parent <id>) [options]"}}\n',
       exitCode: 2,
     });
 
@@ -5508,7 +5508,11 @@ describe("tasks list command", () => {
     );
   });
 
-  test("resolves a My Tasks section by alias via live discovery", async () => {
+  test.each([
+    "@in_review",
+    "300",
+    "https://app.asana.com/api/1.0/sections/300",
+  ])("resolves My Tasks selector %s via live discovery", async (selector) => {
     const root = await mkdtemp(join(tmpdir(), "asana-cli-list-"));
     temporaryDirectories.push(root);
     await mkdir(join(root, ".git"));
@@ -5523,22 +5527,19 @@ describe("tasks list command", () => {
       }),
     );
     const reader = new InMemoryTaskListReader(ok({ tasks: [] }));
-    const result = await execute(
-      ["tasks", "list", "--my-section", "@in_review"],
-      {
-        environment: { ASANA_CLI_TOKEN: "secret" },
-        identity,
-        taskListReader: reader,
-        myTaskSectionsDiscovery: new InMemoryDiscovery(
-          ok({
-            userTaskListGid: "200",
-            sections: [{ gid: "300", name: "In Review" }],
-            customFields: [],
-          }),
-        ),
-        configuration: { cwd: root, home: join(root, "home"), environment: {} },
-      },
-    );
+    const result = await execute(["tasks", "list", "--my-section", selector], {
+      environment: { ASANA_CLI_TOKEN: "secret" },
+      identity,
+      taskListReader: reader,
+      myTaskSectionsDiscovery: new InMemoryDiscovery(
+        ok({
+          userTaskListGid: "200",
+          sections: [{ gid: "300", name: "In Review" }],
+          customFields: [],
+        }),
+      ),
+      configuration: { cwd: root, home: join(root, "home"), environment: {} },
+    });
     expect(result.exitCode).toBe(0);
     expect(reader.calls[0]).toEqual({
       kind: "section",

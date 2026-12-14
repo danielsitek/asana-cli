@@ -365,7 +365,7 @@ describe("task update workflow", () => {
     [
       "an invalid My Tasks selector",
       { mySection: "triage" },
-      "--my-section must use a digit-only GID or @alias",
+      "--my-section must use a GID, Asana URL, or @alias",
     ],
     [
       "an invalid section",
@@ -1668,7 +1668,7 @@ describe("prepareTaskListRead", () => {
   });
 
   test.each([
-    ["raw My Tasks section", { mySection: "300" }],
+    ["invalid My Tasks section", { mySection: "invalid" }],
     ["empty My Tasks alias", { mySection: "@" }],
     ["non-digit section GID", { section: "abc" }],
     ["non-digit project GID", { project: "abc" }],

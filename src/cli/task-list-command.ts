@@ -61,12 +61,15 @@ export const registerTaskListCommand = (context: TaskCommandContext): void => {
   const command = context.tasks
     .command("list")
     .usage(
-      "(--my-section <alias> | --section <gid> | --project <gid> | --parent <id>) [options]",
+      "(--my-section <section> | --section <gid> | --project <gid> | --parent <id>) [options]",
     )
     .description(
       "list tasks from a My Tasks section, section, project, or parent task",
     )
-    .option("--my-section <alias>", "list a My Tasks section by @alias")
+    .option(
+      "--my-section <section>",
+      "list a My Tasks section by GID, URL, or @alias",
+    )
     .option(
       "--section <gid>",
       "list a section by GID or URL",
