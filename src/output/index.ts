@@ -219,6 +219,7 @@ const renderRecordTable = (
   records: readonly Record<string, unknown>[],
   fields: readonly string[],
 ): string => {
+  if (records.length === 0) return "No results found.\n";
   const rows = records.map((record) =>
     fields.map((field) => {
       const resolved = resolvePath(record, field.split("."));
@@ -255,6 +256,7 @@ export const renderTaskList = (
 export const renderWorkspaceList = (
   workspaces: readonly Readonly<{ gid: string; name: string }>[],
 ): string => {
+  if (workspaces.length === 0) return "No results found.\n";
   const fields = ["gid", "name"] as const;
   const rows = workspaces.map((workspace) => [workspace.gid, workspace.name]);
   const widths = columnWidths(fields, rows);
