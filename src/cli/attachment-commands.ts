@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { ASANA_ERROR_CODES, asanaFailure, commandError } from "./errors.ts";
 import type { Command, OutputConfiguration } from "commander";
 
@@ -42,7 +43,11 @@ export const registerAttachmentCommands = (
 
   const download = attachments
     .command("download")
-    .argument("<attachment-gid>", "attachment GID")
+    .argument(
+      "<attachment-gid>",
+      "attachment GID or Asana attachment URL",
+      resourceIdentifier("attachments"),
+    )
     .usage("--out <path> [options] <attachment-gid>")
     .description("save an attachment to a file or directory")
     .requiredOption("--out <path>", "output file or existing directory")

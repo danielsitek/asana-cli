@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { err, ok, type Result } from "../shared/result.ts";
 import type {
   PreparedCustomField,
@@ -50,12 +51,15 @@ const parseResourceSelector = (
 const parseCustomField = (
   input: string,
 ): Result<PreparedCustomField, string> => {
-  const delimiter = input.indexOf(":");
+  const delimiter = input.indexOf(
+    ":",
+    input.startsWith("https://") ? "https://".length : 0,
+  );
   if (delimiter <= 0) {
     return err("--custom-field must use <field-gid|@alias>:<value>");
   }
   const field = parseResourceSelector(
-    input.slice(0, delimiter),
+    resourceIdentifier("custom_fields")(input.slice(0, delimiter)),
     "--custom-field",
   );
   if (!field.ok) return field;

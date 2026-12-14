@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import {
   collectPages,
   prepareListBounds,
@@ -103,13 +104,16 @@ export const DEFAULT_PROJECT_CUSTOM_FIELD_SETTING_FIELDS = [
 
 export const parseProjectGid = (
   input: string,
-): Result<string, Readonly<{ kind: "invalid_usage"; message: string }>> =>
-  /^\d+$/.test(input)
-    ? ok(input)
+): Result<string, Readonly<{ kind: "invalid_usage"; message: string }>> => {
+  const gid = resourceIdentifier("projects")(input);
+  return /^\d+$/.test(gid)
+    ? ok(gid)
     : err({
         kind: "invalid_usage",
-        message: "Invalid project identifier",
+        message:
+          "Invalid project identifier. Use a project GID or Asana project URL.",
       });
+};
 
 export type ProjectListOptions = ListOptions & Readonly<{ workspace?: string }>;
 export type PreparedProjectList = ListBounds &

@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { ASANA_ERROR_CODES, asanaFailure, commandError } from "./errors.ts";
 import { Option, type Command, type OutputConfiguration } from "commander";
 
@@ -258,7 +259,7 @@ const registerProjectGet = (
 ): Command => {
   const command = projects
     .command("get")
-    .argument(PROJECT_ID_ARGUMENT, "project GID")
+    .argument(PROJECT_ID_ARGUMENT, "project GID or Asana project URL")
     .description("read a project's details")
     .action(async (idArg: string) => {
       registration.complete(await runProjectGet(idArg, registration));
@@ -277,7 +278,7 @@ const registerProjectSections = (
 ): Command => {
   const command = projects
     .command("sections")
-    .argument(PROJECT_ID_ARGUMENT, "project GID")
+    .argument(PROJECT_ID_ARGUMENT, "project GID or Asana project URL")
     .description("list a project's sections")
     .addOption(
       new Option(
@@ -307,7 +308,7 @@ const registerProjectCustomFields = (
 ): Command => {
   const command = projects
     .command("custom-fields")
-    .argument(PROJECT_ID_ARGUMENT, "project GID")
+    .argument(PROJECT_ID_ARGUMENT, "project GID or Asana project URL")
     .description("list a project's custom-field settings")
     .addOption(
       new Option(
@@ -345,7 +346,11 @@ const registerProjectList = (
   const command = projects
     .command("list")
     .description("list projects visible in a workspace")
-    .addOption(new Option("--workspace <gid>", "workspace GID"))
+    .addOption(
+      new Option("--workspace <gid>", "workspace GID or URL").argParser(
+        resourceIdentifier("workspaces"),
+      ),
+    )
     .addOption(
       new Option(
         "--max <n>",

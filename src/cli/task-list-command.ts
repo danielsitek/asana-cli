@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { ASANA_ERROR_CODES } from "./errors.ts";
 import {
   executeTaskListRead,
@@ -66,10 +67,22 @@ export const registerTaskListCommand = (context: TaskCommandContext): void => {
       "list tasks from a My Tasks section, section, project, or parent task",
     )
     .option("--my-section <alias>", "list a My Tasks section by @alias")
-    .option("--section <gid>", "list a section by GID")
-    .option("--project <gid>", "list a project by GID")
+    .option(
+      "--section <gid>",
+      "list a section by GID or URL",
+      resourceIdentifier("sections"),
+    )
+    .option(
+      "--project <gid>",
+      "list a project by GID or URL",
+      resourceIdentifier("projects"),
+    )
     .option("--parent <id>", "list a task's direct subtasks by GID or URL")
-    .option("--assignee <value>", "filter by me or a user GID")
+    .option(
+      "--assignee <value>",
+      "filter by me, a user GID, or a user URL",
+      resourceIdentifier("users"),
+    )
     .option("--completed <boolean>", "filter by completed true or false")
     .option("--max <n>", "cap tasks scanned; alone does not return all")
     .option("--offset <token>", "resume from an Asana offset")

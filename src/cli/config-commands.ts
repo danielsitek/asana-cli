@@ -1,3 +1,4 @@
+import { resourceIdentifier } from "../shared/resource-url.ts";
 import { partialWrite } from "./partial-write.ts";
 import { ASANA_ERROR_CODES, asanaFailure, commandError } from "./errors.ts";
 import type { Command } from "commander";
@@ -210,7 +211,11 @@ const registerConfigInit = (
     .description("initialize configuration")
     .option("--shared", "initialize shared repository configuration")
     .option("--local", "initialize local repository configuration")
-    .option("--workspace <gid>", "Asana workspace GID")
+    .option(
+      "--workspace <gid>",
+      "Asana workspace GID or URL",
+      resourceIdentifier("workspaces"),
+    )
     .option(
       "--write-gitignore",
       "automatically ignore the local configuration file",
