@@ -2,12 +2,12 @@
 // aliases, and command-specific literals such as "me" and "null".
 const webPaths = {
   projects:
-    /^\/(?:0|1\/\d+\/project)\/(\d+)(?:\/(?:list|board|timeline|calendar|overview|dashboard|workflow|messages|files|view\/\d+))?\/?$/,
+    /^\/(?:0|1\/\d+\/project)\/(\d+)(?:\/(?:(?:list|board|timeline|calendar|overview|dashboard|workflow|messages|files)(?:\/\d+)?|view\/\d+))?\/?$/,
   workspaces: /^\/1\/(\d+)(?:\/home)?\/?$/,
   sections: /^\/1\/\d+\/project\/\d+\/(?:list\/)?section\/(\d+)\/?$/,
   users: /^\/(?:0|1\/\d+)\/(?:profile|user)\/(\d+)\/?$/,
   stories:
-    /^\/1\/\d+\/(?:project\/\d+\/)?task\/\d+\/(?:comment|story)\/(\d+)\/?$/,
+    /^\/1\/\d+\/(?:(?:(?:project\/\d+|home)\/)?task\/\d+\/(?:comment|story)|inbox\/\d+\/item\/\d+\/story)\/(\d+)\/?$/,
   attachments: /^\/1\/\d+\/(?:project\/\d+\/)?task\/\d+\/attachment\/(\d+)\/?$/,
 } as const;
 

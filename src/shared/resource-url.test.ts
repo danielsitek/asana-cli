@@ -27,6 +27,8 @@ test.each([
   ["workspaces", "/1/11/home", "11"],
   ["projects", "/1/11/project/22/view/55", "22"],
   ["sections", "/api/1.0/sections/33", "33"],
+  ["projects", "/1/11/project/22/list/33", "22"],
+  ["stories", "/1/11/inbox/22/item/33/story/44", "44"],
   ["users", "/0/profile/44", "44"],
   ["stories", "/1/11/project/22/task/55/comment/66", "66"],
   ["custom_fields", "/api/1.0/custom_fields/77", "77"],
