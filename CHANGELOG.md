@@ -3,19 +3,24 @@
 All notable changes to this project are documented in this file. This project
 follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.15.0
 
+- **Breaking change for JSON consumers** — partial writes now use a shared
+  schema on stdout. Check `markers.partial_result.schema_version` for `2`
+  in `capabilities --json` and follow the [migration guide](README.md#migrate-a-partial-result-parser-from-v0140)
+  to update parsers for v0.14.0.
+- Preserve confirmed writes on Ctrl-C and distinguish failed, uncertain and
+  unattempted writes, even after retries.
 - Insert an existing task image with `tasks attach --attachment-gid` and
   `--inline`. Retrying after a partial upload or interrupted inline write
   checks the task description for the image before writing.
-
-## 0.15.0
-
-- Unify partial-write JSON on stdout and preserve write checkpoints on SIGINT.
-  Discover the new contract through `markers.partial_result.schema_version: 2`
-  in `capabilities --json`. See the [migration guide](README.md#migrate-a-partial-result-parser-from-v0140)
-  for the released v0.14.0 shapes.
+- Accept Asana resource URLs in selectors, including links to tasks, projects,
+  comments and attachments.
+- Show command-specific options and examples in `--help` and explain empty
+  lists in human-readable output.
 - Require CLI v0.15.0 and verify the partial-result schema in the bundled skill.
+- Include the Git revision in development versions without affecting update
+  checks.
 
 ## 0.14.0
 
